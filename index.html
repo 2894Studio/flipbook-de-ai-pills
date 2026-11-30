@@ -1,0 +1,1289 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="claude:viewport-fit-sides" content="cover" />
+<title>Flipbook de AI PILLS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Darker+Grotesque:wght@400;500;600;800&family=Caveat:wght@500;600&display=swap" rel="stylesheet" />
+<style>
+  /* Plan: la escena es lo único que se ve. Sin botones; solo un enlace casi invisible para leer el texto.
+     El lector de texto usa papel blanco, Darker Grotesque y notas a mano en Caveat. */
+  :root {
+    --ink: #0b0f14;
+    --fg: #eef1f5;
+    --muted: #a7b0bc;
+    --sans: "Darker Grotesque", "Helvetica Neue", Arial, system-ui, sans-serif;
+    --hand: "Caveat", "Segoe Print", "Comic Sans MS", cursive;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--ink); color: var(--fg); font: 500 18px/1.4 var(--sans); overflow: hidden; overscroll-behavior: none; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; }
+
+  #app { position: fixed; inset: 0; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+
+  .textlink {
+    position: absolute; right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    min-height: 44px; padding: 0 10px; background: none; border: 0; cursor: pointer;
+    color: rgba(231,236,243,0.62); font: 600 18px/1 var(--sans); letter-spacing: .02em;
+    text-decoration: underline; text-underline-offset: 5px; text-decoration-color: rgba(231,236,243,.3);
+    text-shadow: 0 1px 6px rgba(0,0,0,.8); transition: color .2s ease;
+  }
+  .textlink:hover { color: rgba(255,255,255,.95); }
+  .textlink:focus-visible { outline: 2px solid #e8c777; outline-offset: 2px; color: #fff; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  #loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--ink); color: var(--muted);
+    z-index: 30; font: 500 20px var(--sans); transition: opacity .4s ease; }
+  #loading.done { opacity: 0; pointer-events: none; }
+
+  /* Lector de solo texto */
+  .reader {
+    --rbg: #fbfaf7; --rfg: #16181c; --rmuted: #6b7078; --rline: #dcdad3; --rbar: rgba(251,250,247,.95); --rhand: #1f3f9a;
+    position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column;
+    background: var(--rbg); color: var(--rfg); color-scheme: light;
+  }
+  .reader[data-rt="night"] { --rbg: #101318; --rfg: #e4e8ee; --rmuted: #8d98a6; --rline: #28303b; --rbar: rgba(16,19,24,.95); --rhand: #8fb0ff; color-scheme: dark; }
+  .rbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--rbar); border-bottom: 1px solid var(--rline);
+    padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); }
+  .rbar h2 { margin: 0 auto 0 0; font: 800 15px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--rmuted); }
+  .rbar button { min-height: 40px; min-width: 40px; padding: 0 12px; border-radius: 10px; cursor: pointer; background: transparent;
+    color: var(--rfg); border: 1px solid var(--rline); font: 600 17px var(--sans); }
+  .rbar button:focus-visible { outline: 2px solid #8a6a1f; outline-offset: 2px; }
+  .rscroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    padding: 24px max(18px, env(safe-area-inset-right, 0px)) calc(48px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px)); }
+  .rscroll article { max-width: 34em; margin: 0 auto; font: 500 var(--rs, 22px)/1.42 var(--sans); }
+  .rscroll nav { margin: 0 0 28px; font: 600 16px/1.4 var(--sans); color: var(--rmuted); display: flex; flex-wrap: wrap; gap: 6px 10px; }
+  .rscroll nav a { color: var(--rfg); padding: 6px 12px; border: 1px solid var(--rline); border-radius: 999px; text-decoration: none; }
+  .rscroll section { padding-block: 22px; border-top: 1px solid var(--rline); scroll-margin-top: 12px; }
+  .rscroll section:first-of-type { border-top: 0; }
+  .rscroll .k { font: 800 .62em/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--rmuted); margin: 0 0 .5em; }
+  .rscroll h3 { font: 800 1.9em/1.05 var(--sans); letter-spacing: -.01em; margin: 0 0 .5em; text-wrap: balance; }
+  .rscroll p { margin: 0 0 .9em; }
+  .rscroll .hand { font: 500 1em/1.15 var(--hand); color: var(--rfg); opacity: .72; margin: 1.6em 0 .6em; text-align: center; }
+
+  .rscroll .t1 { font: 800 2.7em/0.98 var(--sans); letter-spacing: -.02em; margin: .1em 0 .12em; }
+  .rscroll .t2 { font: 800 1.7em/1.08 var(--sans); margin: .2em 0 .45em; }
+  .rscroll h4 { font: 800 1.05em/1.2 var(--sans); letter-spacing: 0; color: var(--rmuted); margin: 1.3em 0 .5em; }
+  .rscroll .by { font-style: italic; color: var(--rmuted); }
+  .rscroll .lead { font-weight: 800; margin-bottom: .3em; }
+  .rscroll .back { font-size: .85em; color: var(--rmuted); margin-top: 1.2em; }
+  .rscroll ul, .rscroll ol { margin: 0 0 1em; padding-left: 1.35em; }
+  .rscroll li { margin: .4em 0; }
+  .rscroll a { color: var(--rhand); text-underline-offset: 3px; }
+  .rscroll code { font: .86em ui-monospace, Menlo, Consolas, monospace; background: color-mix(in srgb, var(--rfg) 9%, transparent); padding: .05em .32em; border-radius: 4px; }
+  .rscroll figure { margin: 1em 0 1.3em; }
+  .rscroll img { display: block; max-width: 100%; height: auto; mix-blend-mode: multiply; }
+  .reader[data-rt="night"] .rscroll img { mix-blend-mode: normal; filter: invert(.9) hue-rotate(180deg); }
+  @media (prefers-reduced-motion: reduce) { #loading { transition: none; } }
+</style>
+</head>
+<body data-state="loading">
+<div id="app">
+  <canvas id="gl" tabindex="0" aria-label="Libro en 3D sobre una mesa. Arrástralo para girarlo y púlsalo para abrirlo. Con el libro abierto: toca la esquina inferior de una página o usa las flechas del teclado para pasar página, rueda o pellizca para acercar y toca fuera del libro para cerrarlo."></canvas>
+  <button id="btnText" class="textlink" type="button">Solo texto</button>
+  <div id="sr" class="sr" aria-live="polite"></div>
+  <div id="loading">Preparando el libro…</div>
+
+  <section id="reader" class="reader" data-rt="paper" hidden role="dialog" aria-modal="true" aria-labelledby="rTitle">
+    <div class="rbar">
+      <h2 id="rTitle">Crear con IA · solo texto</h2>
+      <button id="rMinus" type="button" aria-label="Reducir el tamaño del texto">A−</button>
+      <button id="rPlus" type="button" aria-label="Aumentar el tamaño del texto">A+</button>
+      <button id="rTheme" type="button">Fondo: papel</button>
+      <button id="rClose" type="button">Cerrar</button>
+    </div>
+    <div id="rScroll" class="rscroll"><article id="rBody"></article></div>
+  </section>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.187.0/examples/jsm/",
+    "@objectifthunes/three-book": "https://unpkg.com/@objectifthunes/three-book@0.8.1/dist/index.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {
+  Book, BookContent, BookDirection, GluedBookBinding, AutoTurnDirection, AutoTurnMode, AutoTurnSettings,
+} from '@objectifthunes/three-book';
+
+/* ------------------------------------------------------------------ contenido */
+// Guía «Crear con IA», transcrita de la guía en Markdown y repartida en páginas con un único tamaño de letra.
+// Bloques: h1 h2 h3 · p · by (cursiva) · lead (negrita) · ol / ul (items) · note (a mano, bolígrafo) · img · back (solo en «Solo texto»)
+// Marcas en línea: **negrita**  *cursiva*  `código`  [texto](enlace)
+const IL_CAPSULA = { src: 'ill-capsula.jpg', alt: 'Dibujo a lápiz de una cápsula desmontada en sus piezas, con anotaciones a mano.' };
+const IL_VOCAB = { src: 'ill-vocab.jpg', alt: 'Dibujo a mano de estructuras moleculares con las palabras Markdown, API y PR.' };
+const IL_DIAG = { src: 'ill-diagrama.jpg', alt: 'Diagrama a mano de la estructura de un prompt: rol, entorno, tono, objetivo, límites y secuencia.' };
+const IL_ROSTRO = { src: 'ill-rostro.jpg', alt: 'Dibujo a lápiz de un rostro con los ojos cerrados y líneas guía de proporción.' };
+const IL_RAMAS = { src: 'ill-ramas.jpg', alt: 'Diagrama a mano de ramas de un proyecto: main, dev, feature, bugfix, release y hotfix con sus fusiones.' };
+
+const PAGES = [
+  // 1 · la píldora, sola en su página
+  { solo: true, blocks: [{ t: 'img', ...IL_CAPSULA, crop: [540, 960], fit: 'page' }] },
+  // 2 · portada interior e índice
+  { blocks: [
+    { t: 'h1', text: 'Crear con IA', id: 'indice' },
+    { t: 'h2', text: 'Mi guía práctica: conceptos, estrategia y herramientas' },
+    { t: 'by', text: 'por Sam London & 2894_' },
+    { t: 'p', text: 'En esta guía te comparto mis conocimientos y cómo yo utilizo varias herramientas para crear con IA. Nada de aquí es regla: es mi forma de trabajar hoy, contada tal cual.' },
+    { t: 'lead', text: 'Qué encontrarás' },
+    { t: 'ol', items: [
+      { text: '**[Vocabulario](#parte-1)**: [Markdown](#markdown) · [Prompt de sistema](#prompt-de-sistema) · [Skill](#skill) · [MCP](#mcp) · [Ventana de contexto](#ventana-de-contexto) · [Tokens](#tokens) · [API Key](#api-key) · [Repositorio](#repositorio) · [Pull Request](#pull-request) · [Despliegue](#despliegue)' },
+      { text: '**[Mi estrategia](#parte-2)**: de [brief](#paso-1) a [despliegue](#paso-8), en 8 pasos.' },
+      { text: '**[Caja de herramientas](#parte-3)**: [inspiración](#inspiracion), [componentes](#componentes) y [skills](#skills-herramientas).' },
+      { text: '**[Creaciones y cierre](#parte-4)**.' },
+    ] },
+    { t: 'note', low: true, text: 'Versión 1. En tres meses seguramente ya no será igual.' },
+  ] },
+  // 3 · vocabulario (1)
+  { blocks: [
+    { t: 'h2', text: 'Parte 1 · Vocabulario', id: 'parte-1' },
+    { t: 'p', text: 'Los conceptos que me tocó comprender para mejorar mis creaciones.' },
+    { t: 'p', id: 'markdown', text: '**Markdown (.md).** Un archivo de texto plano con formato simple; es el idioma favorito de la IA para leer tus instrucciones. Con unas pocas marcas (`#` para un título, `-` para una lista) le das estructura sin ruido. Aquí escribo mis briefs, planes y listas de ajustes, y hasta las [skills](#skill) son archivos .md. Figma también permite exportar tus diseños como .md.' },
+    { t: 'img', ...IL_DIAG, crop: [440, 1000], fit: 'rest' },
+  ] },
+  // 4 · vocabulario (2)
+  { blocks: [
+    { t: 'p', id: 'prompt-de-sistema', text: '**Prompt de sistema.** El prompt que es fijo, el que indica cómo se comporta una herramienta o un agente. Lo escribe quien crea la herramienta, pero tú puedes sumar el tuyo con instrucciones fijas de proyecto (en Claude Code, un archivo `CLAUDE.md`) y así no repites lo mismo en cada mensaje.' },
+    { t: 'p', id: 'skill', text: '**Skill.** Un "manual de buenas prácticas" que le inyectas a la IA para que adopte un criterio específico. Le da superpoderes en áreas varias: ¿hacer objetos en 3D, webs profesionales, saber de contabilidad? Para eso y más hay skills. Por dentro suelen ser un .md: ábrelo y léelo antes de instalarlo. Las que uso están en la [Caja de herramientas](#skills-herramientas).' },
+    { t: 'p', id: 'mcp', text: '**MCP (Model Context Protocol).** El "enchufe universal" que permite a tu IA conectarse directamente con otras herramientas, como leer tus archivos de Figma o crear en Canva. Cada conexión da permisos, así que conecta solo lo que necesitas.' },
+  ] },
+  // 5 · vocabulario (3) con la ilustración grande
+  { blocks: [
+    { t: 'p', id: 'ventana-de-contexto', text: '**Ventana de contexto (Context window).** Si la IA se carga de mucho contenido empezará a olvidar. Es su memoria de trabajo: conversación, archivos, instrucciones y skills, medida en [tokens](#tokens). Las herramientas tienen un indicador de qué tan cargada está: míralo y, si toca empezar un chat nuevo, deja lo importante escrito en un .md.' },
+    { t: 'img', ...IL_VOCAB, crop: [150, 1700] },
+    { t: 'back', text: '↑ [Índice](#indice)' },
+  ] },
+  // 6 · vocabulario (4)
+  { blocks: [
+    { t: 'p', id: 'tokens', text: '**Tokens.** La unidad mínima de texto y datos que procesa la IA. Es la divisa con la que se calculan tus créditos; cuantas más palabras o imágenes le mandes de golpe, más tokens gastas. Por eso mejor escribir en inglés, que suele necesitar menos tokens que el español, y no montar PDFs en Claude: pásale el contenido en [markdown](#markdown).' },
+    { t: 'p', id: 'api-key', text: '**API Key.** Tu llave privada y secreta. La contraseña que le demuestra a la IA quién eres para darte acceso y cobrarte los créditos a ti. Ten mucho cuidado con esto: no la pegues en cualquier sitio, ni en chats, ni en capturas, ni en un repositorio público. Si sospechas que se filtró, revócala y crea otra.' },
+    { t: 'note', text: '¡¡Esto no se comparte!!' },
+  ] },
+  // 7 · vocabulario (5)
+  { blocks: [
+    { t: 'p', id: 'repositorio', text: '**Repositorio (GitHub).** La nube donde vive tu proyecto con un historial de versiones infinito (como un Ctrl+Z a prueba de desastres) y te permitirá mirar proyectos de una herramienta a otra. Por ejemplo, de Claude Code a Antigravity.' },
+    { t: 'p', id: 'pull-request', text: '**Pull Request (PR).** Proponer cambios para revisión antes de fusionarlos al proyecto principal. Una buena práctica ya incorporada: en muchas herramientas verás un botón tipo "View Pull Request". Es el momento de revisar con calma lo que hizo la IA.' },
+    { t: 'p', id: 'despliegue', text: '**Despliegue.** Lo que hace la IA cuando le decimos: "Exporta y que esté disponible en mi URL". Servicios como [Vercel](https://vercel.com) y [Netlify](https://www.netlify.com) se conectan a tu repositorio y publican cada cambio que aceptas.' },
+    { t: 'back', text: '↑ [Índice](#indice)' },
+  ] },
+  // 8 · estrategia (1)
+  { blocks: [
+    { t: 'h2', text: 'Parte 2 · Mi estrategia', id: 'parte-2' },
+    { t: 'p', text: 'Así suelo hacer mis prompts para iniciar un nuevo proyecto, sobre todo si es grande, como una web o una herramienta. Yo uso Claude Code al inicio de mi proceso.' },
+    { t: 'ol', items: [
+      { id: 'paso-1', text: '**Brief.** Empiezo por un brief, en [markdown](#markdown). Ahí pongo todo lo que investigué (referencias visuales y comerciales, moodboards, colores, tipografías) y empiezo a darle orden a las ideas antes de enviárselas a Claude. Si es una herramienta, exploro cómo me gustaría que funcionase y los pasos para llegar a la meta. Las [referencias](#inspiracion) salen de la Caja de herramientas.' },
+      { id: 'paso-2', text: '**Entorno y repositorio.** Creo el entorno y mi [repositorio](#repositorio) en GitHub, y conecto GitHub con la herramienta que voy a usar.' },
+      { id: 'paso-3', text: '**Modo plan.** Le doy el brief a la IA y, en modo plan, le pregunto cómo lo haría, qué necesitará y cómo se puede mejorar. Aquí incluyo las [skills](#skill), markdowns, conectores ([MCP](#mcp)) y [APIs](#api-key) que me ayuden a tener un mejor resultado. En este punto uso un **modelo de gran capacidad**.' },
+    ] },
+  ] },
+  // 9 · estrategia (2)
+  { blocks: [
+    { t: 'ol', start: 4, items: [
+      { id: 'paso-4', text: '**Elegir y ejecutar.** Con un plan que me guste y las formas de generarlo a la vista, escojo una y la ejecuto. Ya tengo mi primera versión.' },
+      { id: 'paso-5', text: '**Ajustes e interacciones.** Creo un documento con todos los ajustes que veo. Si me gusta el resultado y logra el objetivo, empiezo a incluir interacciones cool (hay ideas en [Componentes](#componentes)). Aquí uso un **modelo menos potente**.' },
+      { id: 'paso-6', text: '**Contenido y ramas.** Cargo contenido y ajusto textos. Si hago cambios grandes, no trabajo sobre la versión original que me gusta: imagino ramas que luego se suman al proyecto o se descartan, y reviso con un [Pull Request](#pull-request).' },
+    ] },
+  ] },
+  // 10 · estrategia (3) con el diagrama de ramas grande
+  { blocks: [
+    { t: 'ol', start: 7, items: [
+      { id: 'paso-7', text: '**Revisión.** Reviso con skills que sea usable, accesible y responsive (por ejemplo, [Accessibility Compliance](#accessibility-compliance)). Y no dejo de echarle un buen vistazo humano.' },
+      { id: 'paso-8', text: '**Despliegue.** Lo subo con herramientas para [desplegar](#despliegue) de manera gratuita, como Vercel y Netlify.' },
+    ] },
+    { t: 'img', ...IL_RAMAS, crop: [60, 1880] },
+    { t: 'back', text: '↑ [Índice](#indice)' },
+  ] },
+  // 11 · caja de herramientas (1)
+  { blocks: [
+    { t: 'h2', text: 'Parte 3 · Caja de herramientas', id: 'parte-3' },
+    { t: 'h3', text: 'Inspiración y referencias', id: 'inspiracion' },
+    { t: 'ul', items: [
+      { text: '**[Godly](https://godly.design/)**: galería curada de inspiración en diseño web, apps y UI.' },
+      { text: '**[Footer.design](https://footer.design)**: galería de pies de página, filtrable por tipo y estilo.' },
+      { text: '**[CTA Gallery](https://cta.gallery)**: llamadas a la acción de sitios reales.' },
+      { text: '**[Refero Styles](https://styles.refero.design)**: estilos de diseño documentados en .md, listos para darle a una IA.' },
+      { text: '**[Mobbin](https://mobbin.com)**: pantallas y flujos reales de apps.' },
+      { text: '**[21st.dev](https://21st.dev)**: componentes de interfaz listos para instalar y adaptar.' },
+    ] },
+    { t: 'h3', text: 'Componentes, markdowns e interacciones', id: 'componentes' },
+    { t: 'ul', items: [
+      { text: '**[React Bits](https://reactbits.dev)**: más de cien componentes animados en React (texto, fondos, interfaz).' },
+      { text: '**[Originkit](https://originkit.dev)**: componentes animados para Framer, React y para tu IA mediante [MCP](#mcp).' },
+      { text: '**[Design Systems One](https://designsystems.one)**: referencia de design systems, con herramientas gratuitas y recursos para generar un `design.md`.' },
+    ] },
+  ] },
+  // 12 · caja de herramientas (2): skills
+  { blocks: [
+    { t: 'h3', text: 'Skills', id: 'skills-herramientas' },
+    { t: 'ul', items: [
+      { id: 'impeccable', text: '**[Impeccable](https://impeccable.style)**: le da a la IA un vocabulario de diseño, con comandos como `/impeccable audit` y `/impeccable polish`. Nació a partir de [Frontend design](#frontend-design).' },
+      { id: 'taste', text: '**[Taste](https://tasteskill.dev)**: evita las páginas genéricas con referencias de diseño y reglas de composición, y revisa el sitio terminado en escritorio y móvil.' },
+      { id: 'deep-research', text: '**Deep research**: investigación a fondo, con varias búsquedas y un informe final. La uso para el [brief](#paso-1).' },
+      { id: 'frontend-design', text: '**[Frontend design](https://github.com/anthropics/skills/tree/main/skills/frontend-design)**: la skill de diseño frontend de Anthropic, para interfaces con intención y no genéricas.' },
+      { id: 'accessibility-compliance', text: '**[Accessibility Compliance](https://github.com/wshobson/agents)**: accesibilidad según WCAG 2.2, con patrones ARIA y lectores de pantalla. Va en la [revisión](#paso-7).' },
+    ] },
+    { t: 'back', text: '↑ [Índice](#indice)' },
+  ] },
+  // 13 · creaciones
+  { blocks: [
+    { t: 'h2', text: 'Parte 4 · Creaciones y cierre', id: 'parte-4' },
+    { t: 'h3', text: 'Creaciones de 2894_' },
+    { t: 'ul', items: [
+      { text: '**[2894.studio](https://www.2894.studio/)**: página de nuestro estudio de IA y diseño.' },
+      { text: '**[Laboratorio de creatividad](https://breaktheblock.org)** (Break the Block): un recorrido interactivo de técnicas para generar ideas, basado en las cuatro fases del pensamiento creativo de Graham Wallas. Tiras un dado, repasas los fundamentos y recibes retos prácticos.' },
+      { text: '**[2894 Playground](https://2894playground.click)**: sitio de micro interacciones chulas.' },
+    ] },
+    { t: 'note', text: 'Todo esto lo creamos con un proceso similar al que planteé anteriormente.' },
+  ] },
+  // 14 · una última cosa, sola en su página
+  { blocks: [
+    { t: 'h2', text: 'Una última cosa' },
+    { t: 'p', text: 'Espero que te sea de mucha ayuda. Te recuerdo que nada de esto es regla: cada quien crea su proceso y lo adapta. Yo aprendo cosas todos los días y estoy seguro de que en tres meses mi proceso será distinto.' },
+    { t: 'p', text: 'Esto es solo una guía.' },
+    { t: 'back', text: '↑ [Volver al índice](#indice)' },
+  ] },
+  // 15 · rostro, solo y centrado
+  { solo: true, blocks: [{ t: 'img', ...IL_ROSTRO, crop: [380, 620], fit: 'center' }] },
+];
+const NPAGES = PAGES.length;            // 15 páginas
+let PAPERS = 6, LAST_SPREAD = 4, CLOSED_BACK = 5;   // se recalculan con el libro construido
+// Doble página sp (0..): a la izquierda la página 2·sp y a la derecha la 2·sp+1 (0 = guarda o cara en blanco)
+function pagesOfSpread(sp) {
+  const l = 2 * sp, r = 2 * sp + 1;
+  return [l >= 1 && l <= NPAGES ? l : 0, r >= 1 && r <= NPAGES ? r : 0];
+}
+// Para cada ancla (#skill, #parte-2…), la página donde está
+const ANCHOR_PAGE = {};
+PAGES.forEach((pg, i) => pg.blocks.forEach((b) => {
+  if (b.id) ANCHOR_PAGE[b.id] = i + 1;
+  (b.items || []).forEach((it) => { if (it.id) ANCHOR_PAGE[it.id] = i + 1; });
+}));
+
+/* ------------------------------------------------------------------ utilidades */
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const sleep = (ms) => new Promise((r) => setTimeout(r, REDUCED ? 1 : ms));
+function until(cond, timeout = 9000) {
+  return new Promise((res) => {
+    const t0 = performance.now();
+    (function k() { if (cond() || performance.now() - t0 > timeout) res(); else requestAnimationFrame(k); })();
+  });
+}
+function tween(ms, fn) {
+  return new Promise((res) => {
+    const dur = REDUCED ? 1 : ms; const t0 = performance.now();
+    (function k(now) {
+      const t = clamp(((now ?? performance.now()) - t0) / dur, 0, 1);
+      fn(t);
+      if (t < 1) requestAnimationFrame(k); else res();
+    })(t0);
+  });
+}
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } },
+};
+
+/* Marcas en línea → trozos con estilo: **negrita** *cursiva* `código` [texto](enlace) */
+function parseInline(s, st = {}) {
+  const runs = []; let i = 0, buf = '';
+  const flush = () => { if (buf) { runs.push({ ...st, t: buf }); buf = ''; } };
+  while (i < s.length) {
+    if (s.startsWith('**', i)) { const j = s.indexOf('**', i + 2); if (j > 0) { flush(); runs.push(...parseInline(s.slice(i + 2, j), { ...st, b: true })); i = j + 2; continue; } }
+    if (s[i] === '*') { const j = s.indexOf('*', i + 1); if (j > 0) { flush(); runs.push(...parseInline(s.slice(i + 1, j), { ...st, i: true })); i = j + 1; continue; } }
+    if (s[i] === '`') { const j = s.indexOf('`', i + 1); if (j > 0) { flush(); runs.push({ ...st, t: s.slice(i + 1, j), code: true }); i = j + 1; continue; } }
+    if (s[i] === '[') {
+      const j = s.indexOf('](', i), k = j > 0 ? s.indexOf(')', j) : -1;
+      if (j > 0 && k > 0) { flush(); runs.push(...parseInline(s.slice(i + 1, j), { ...st, link: s.slice(j + 2, k) })); i = k + 1; continue; }
+    }
+    buf += s[i++];
+  }
+  flush(); return runs;
+}
+
+/* ------------------------------------------------------------------ lector de solo texto */
+const reader = $('reader'); const rBody = $('rBody'); const rScroll = $('rScroll');
+let readerReturnFocus = null;
+(function buildReader() {
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const inline = (parent, text) => {
+    parseInline(text).forEach((r) => {
+      let node = document.createTextNode(r.t);
+      if (r.code) { const c = mk('code'); c.appendChild(node); node = c; }
+      if (r.i) { const c = mk('em'); c.appendChild(node); node = c; }
+      if (r.b) { const c = mk('strong'); c.appendChild(node); node = c; }
+      if (r.link) {
+        const a = mk('a'); a.href = r.link; a.appendChild(node); node = a;
+        if (r.link.startsWith('#')) {
+          a.addEventListener('click', (e) => { e.preventDefault(); const t = rBody.querySelector('#' + CSS.escape(r.link.slice(1))); if (t) t.scrollIntoView({ block: 'start' }); });
+        } else { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      }
+      parent.appendChild(node);
+    });
+  };
+  const figure = (src, alt) => { const f = mk('figure'); const im = mk('img'); im.src = src; im.alt = alt; im.loading = 'lazy'; f.appendChild(im); return f; };
+
+  const nav = mk('nav'); nav.setAttribute('aria-label', 'Ir a una página');
+  PAGES.forEach((pg, i) => {
+    const a = mk('a', null, String(i + 1)); a.href = '#p' + (i + 1); a.setAttribute('aria-label', 'Página ' + (i + 1));
+    a.addEventListener('click', (e) => { e.preventDefault(); $('p' + (i + 1))?.scrollIntoView({ block: 'start' }); });
+    nav.appendChild(a);
+  });
+  rBody.appendChild(nav);
+
+  PAGES.forEach((pg, i) => {
+    const s = mk('section'); s.id = 'p' + (i + 1);
+    s.appendChild(mk('p', 'k', 'Página ' + (i + 1)));
+    pg.blocks.forEach((b, bi) => {
+      let el = null;
+      if (b.t === 'h1') { el = mk('h3', 't1'); inline(el, b.text); }
+      else if (b.t === 'h2') { el = mk('h3', 't2'); inline(el, b.text); }
+      else if (b.t === 'h3') { el = mk('h4'); inline(el, b.text); }
+      else if (b.t === 'p') { el = mk('p'); inline(el, b.text); }
+      else if (b.t === 'by') { el = mk('p', 'by'); inline(el, b.text); }
+      else if (b.t === 'lead') { el = mk('p', 'lead'); inline(el, '**' + b.text + '**'); }
+      else if (b.t === 'ol' || b.t === 'ul') {
+        el = mk(b.t); if (b.t === 'ol' && b.start) el.start = b.start;
+        b.items.forEach((it) => { const li = mk('li'); if (it.id) li.id = it.id; inline(li, it.text); el.appendChild(li); });
+      }
+      else if (b.t === 'note') { el = mk('p', 'hand', b.text); }
+      else if (b.t === 'img') { el = figure(b.src, b.alt); }
+      else if (b.t === 'back') { el = mk('p', 'back'); inline(el, b.text); }
+      if (el) { if (b.id) el.id = b.id; s.appendChild(el); }
+    });
+    rBody.appendChild(s);
+  });
+})();
+let rSize = clamp(parseInt(store.get('cb.rs2', innerWidth < 600 ? '21' : '22'), 10) || 22, 16, 36);
+let rTheme = store.get('cb.rt', 'paper') === 'night' ? 'night' : 'paper';
+function applyReaderPrefs() {
+  reader.style.setProperty('--rs', rSize + 'px');
+  reader.dataset.rt = rTheme;
+  $('rTheme').textContent = 'Fondo: ' + (rTheme === 'paper' ? 'papel' : 'noche');
+  store.set('cb.rs2', String(rSize)); store.set('cb.rt', rTheme);
+}
+applyReaderPrefs();
+function openReader(pageNo) {
+  readerReturnFocus = document.activeElement;
+  reader.hidden = false;
+  if (pageNo) $('p' + pageNo)?.scrollIntoView({ block: 'start' }); else rScroll.scrollTop = 0;
+  $('rClose').focus({ preventScroll: true });
+}
+function closeReader() {
+  reader.hidden = true;
+  if (readerReturnFocus && readerReturnFocus.focus) readerReturnFocus.focus({ preventScroll: true });
+}
+$('rMinus').addEventListener('click', () => { rSize = clamp(rSize - 1, 16, 36); applyReaderPrefs(); });
+$('rPlus').addEventListener('click', () => { rSize = clamp(rSize + 1, 16, 36); applyReaderPrefs(); });
+$('rTheme').addEventListener('click', () => { rTheme = rTheme === 'paper' ? 'night' : 'paper'; applyReaderPrefs(); });
+$('rClose').addEventListener('click', closeReader);
+reader.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const f = [...reader.querySelectorAll('button, a[href]')].filter((el) => !el.hidden);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+
+/* ------------------------------------------------------------------ texturas dibujadas */
+const SANS = '"Darker Grotesque", "Helvetica Neue", Arial, sans-serif';
+const HAND = '"Caveat", "Segoe Print", "Comic Sans MS", cursive';
+const S = innerWidth < 700 ? 0.8 : 1;           // escala de resolución del lienzo
+const LW = 960, LH = 1440, CH = 1431;           // tamaño lógico de páginas y cubiertas
+const GOLD = '#d2b06a';
+const INK_BLUE = '#1f3f9a', INK_RED = '#b3261e';
+
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * S); c.height = Math.round(h * S);
+  const g = c.getContext('2d'); g.scale(S, S);
+  return [c, g];
+}
+function grain(g, w, h, n, a, r = Math.random) {
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`;
+    g.fillRect(r() * w, r() * h, 1.7, 1.7);
+  }
+}
+function wrap(g, text, maxW) {
+  const words = text.split(' '); const lines = []; let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (g.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+function toTexture(c, repeat = false) {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function spaced(g, text, x, y, sp) {
+  if ('letterSpacing' in g) { g.letterSpacing = sp + 'px'; g.fillText(text, x + sp / 2, y); g.letterSpacing = '0px'; }
+  else g.fillText(text, x, y);
+}
+function cloth(g, w, h, base) {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  grain(g, w, h, 16000, 0.05);
+  g.globalAlpha = 0.05; g.fillStyle = '#000';
+  for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
+  g.globalAlpha = 1;
+  const v = g.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, h * 0.75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.36)');
+  g.fillStyle = v; g.fillRect(0, 0, w, h);
+}
+function frame(g, w, h, inset, lw, alpha) {
+  g.strokeStyle = GOLD; g.globalAlpha = alpha; g.lineWidth = lw;
+  g.strokeRect(inset, inset, w - inset * 2, h - inset * 2); g.globalAlpha = 1;
+}
+function frontCover() {
+  const [c, g] = makeCanvas(LW, CH);
+  cloth(g, LW, CH, '#2a2d33');
+  frame(g, LW, CH, 58, 3, 0.9); frame(g, LW, CH, 78, 1.4, 0.55);
+  g.fillStyle = GOLD; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `600 34px ${SANS}`; spaced(g, 'NÚMERO 1', LW / 2, 320, 10);
+  g.font = `800 150px ${SANS}`; g.fillText('Cuaderno', LW / 2, 610); g.fillText('de pruebas', LW / 2, 745);
+  g.globalAlpha = 0.85; g.fillRect(LW / 2 - 150, 870, 300, 2);
+  g.save(); g.translate(LW / 2, 871); g.rotate(Math.PI / 4); g.fillRect(-9, -9, 18, 18); g.restore();
+  g.font = `500 40px ${SANS}`; g.fillText('Texto de ejemplo', LW / 2, 1260); g.globalAlpha = 1;
+  return toTexture(c);
+}
+function backCover() {
+  const [c, g] = makeCanvas(LW, CH);
+  cloth(g, LW, CH, '#25282d');
+  frame(g, LW, CH, 58, 2.5, 0.8); frame(g, LW, CH, 78, 1.2, 0.5);
+  g.fillStyle = '#f6f4ee'; g.fillRect(LW / 2 - 230, 960, 460, 230);
+  g.fillStyle = '#16181c'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `800 44px ${SANS}`; g.fillText('Cuaderno de pruebas', LW / 2, 1020);
+  g.font = `500 34px ${SANS}`;
+  wrap(g, 'Libro de ejemplo para probar la caída, la apertura y la lectura.', 390).forEach((l, i) => g.fillText(l, LW / 2, 1076 + i * 38));
+  return toTexture(c);
+}
+function spineTex(ratio) {              // ratio = grosor / alto del libro
+  const h = 1500, w = Math.max(120, Math.round(h * ratio));
+  const [c, g] = makeCanvas(w, h);
+  cloth(g, w, h, '#2a2d33');
+  g.fillStyle = GOLD;
+  [110, 140, 1360, 1390].forEach((y) => g.fillRect(12, y, w - 24, 3));
+  g.save(); g.translate(w / 2, h / 2); g.rotate(Math.PI / 2);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${Math.round(w * 0.36)}px ${SANS}`;
+  g.fillText('Cuaderno de pruebas', 0, 0); g.restore();
+  return toTexture(c);
+}
+function clothBump() {                  // relieve del tejido de la cubierta
+  const [c, g] = makeCanvas(256, 256);
+  g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+  const r = rng(7);
+  for (let i = 0; i < 9000; i++) { const v = 90 + Math.floor(r() * 90); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(r() * 256, r() * 256, 2, 2); }
+  g.globalAlpha = 0.18; g.fillStyle = '#fff';
+  for (let y = 0; y < 256; y += 3) g.fillRect(0, y, 256, 1);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 7); return t;
+}
+
+/* trazos "a mano" */
+function wobble(g, pts, r, amp = 2.2) {
+  g.beginPath();
+  pts.forEach(([x, y], i) => { const px = x + (r() - 0.5) * amp, py = y + (r() - 0.5) * amp; if (i === 0) g.moveTo(px, py); else g.lineTo(px, py); });
+  g.stroke();
+}
+function handUnderline(g, x, y, w, r) {
+  const pts = []; const n = Math.max(6, Math.round(w / 18));
+  for (let i = 0; i <= n; i++) pts.push([x + (w * i) / n, y + Math.sin(i * 0.9) * 2.4 + (i / n) * 4]);
+  wobble(g, pts, r, 1.6);
+}
+function handArrow(g, x1, y1, x2, y2, r) {
+  const mx = (x1 + x2) / 2 - 28, my = (y1 + y2) / 2;
+  const pts = []; for (let i = 0; i <= 14; i++) {
+    const t = i / 14, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c2 = t * t;
+    pts.push([a * x1 + b * mx + c2 * x2, a * y1 + b * my + c2 * y2]);
+  }
+  wobble(g, pts, r, 1.4);
+  const ang = Math.atan2(y2 - pts[12][1], x2 - pts[12][0]);
+  [0.5, -0.5].forEach((d) => wobble(g, [[x2, y2], [x2 - Math.cos(ang + d) * 22, y2 - Math.sin(ang + d) * 22]], r, 1));
+}
+/* ---- páginas: papel blanco, texto en Darker Grotesque (un solo tamaño), notas a bolígrafo, ilustraciones grandes */
+const INK = '#0d0f12', MUTED = '#5c626a', LINKC = 'rgba(31,63,154,.9)', PEN = '#2a2a2f';
+const MONO = 'ui-monospace, Menlo, Consolas, "Courier New", monospace';
+const FS = 38;                                    // tamaño de letra único en todo el libro
+const M_L = 78, TXT_W = LW - 2 * M_L, TOP = 100, LIMIT = LH - 108;
+const IMGS = {};                                  // ilustraciones ya cargadas, por nombre de archivo
+const LINKS = {};                                 // zonas pulsables de cada página (coordenadas del lienzo)
+const PAGE_END = {};                              // dónde acaba el contenido de cada página (para comprobar que cabe)
+
+function loadImg(url) {
+  return new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
+}
+function imgTexture(img) {
+  const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+// El arte del lomo se recorta por los lados (tiene margen negro) a la proporción real de la cara del lomo, sin deformarlo
+function spineFromImage(img, ratio) {
+  const ih = img.height, iw = img.width, cw = Math.max(40, Math.round(ih * ratio));
+  const c = document.createElement('canvas'); c.width = cw; c.height = ih;
+  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cw, ih);
+  if (cw <= iw) g.drawImage(img, (iw - cw) / 2, 0, cw, ih, 0, 0, cw, ih); else g.drawImage(img, (cw - iw) / 2, 0);
+  return toTexture(c);
+}
+
+function paperBase(g, w, h, leftSide) {
+  g.fillStyle = '#fbfbf9'; g.fillRect(0, 0, w, h);           // papel plano: la luz de la escena da el relieve, no la textura
+  grain(g, w, h, 3500, 0.02);
+  const gx = leftSide ? w : 0; const dir = leftSide ? -1 : 1;           // el lomo queda a la derecha de las páginas izquierdas
+  const gg = g.createLinearGradient(gx, 0, gx + dir * 90, 0);
+  gg.addColorStop(0, 'rgba(40,40,45,.16)'); gg.addColorStop(1, 'rgba(40,40,45,0)');
+  g.fillStyle = gg; g.fillRect(leftSide ? w - 90 : 0, 0, 90, h);
+  // sombra casi invisible en la esquina inferior exterior: indica que ahí se puede pasar la hoja
+  const cxp = leftSide ? 0 : w, cyp = h;
+  const dg = g.createRadialGradient(cxp, cyp, 0, cxp, cyp, 150);
+  dg.addColorStop(0, 'rgba(30,30,35,.10)'); dg.addColorStop(1, 'rgba(30,30,35,0)');
+  g.fillStyle = dg; g.fillRect(leftSide ? 0 : w - 150, h - 150, 150, 150);
+}
+function endpaper(h, leftSide) { const [c, g] = makeCanvas(LW, h); paperBase(g, LW, h, leftSide); return toTexture(c); }
+
+/* Texto con marcas en línea: se parte en palabras con su estilo y se reparte en líneas */
+function fontOf(st, fs, o) {
+  const w = (st.b || o.bold) ? 800 : (o.weight || 600), it = (st.i || o.italic) ? 'italic ' : '';
+  return st.code ? `500 ${Math.round(fs * 0.88)}px ${MONO}` : `${it}${w} ${fs}px ${SANS}`;
+}
+function tokenize(runs) {
+  const toks = []; let sp = false;
+  runs.forEach((r) => {
+    r.t.split(/(\s+)/).forEach((piece) => {
+      if (piece === '') return;
+      if (/^\s+$/.test(piece)) { sp = true; return; }
+      toks.push({ w: piece, st: r, sp: sp && toks.length > 0 }); sp = false;
+    });
+  });
+  return toks;
+}
+function flow(g, text, x, y, maxW, fs, lhMul, o = {}) {
+  const toks = tokenize(parseInline(text)), lh = fs * lhMul;
+  const lines = [{ t: [], w: 0 }];
+  for (const tk of toks) {
+    g.font = fontOf(tk.st, fs, o);
+    const ww = g.measureText(tk.w).width + (tk.st.code ? 6 : 0);
+    const sw = tk.sp ? g.measureText(' ').width : 0;
+    let ln = lines[lines.length - 1];
+    if (ln.t.length && ln.w + sw + ww > maxW) { ln = { t: [], w: 0 }; lines.push(ln); }
+    const px = ln.t.length ? ln.w + sw : 0;
+    ln.t.push({ tk, x: px, w: ww }); ln.w = px + ww;
+  }
+  if (o.draw) {
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    lines.forEach((ln, li) => {
+      const base = y + li * lh + lh / 2 + fs * 0.33;
+      ln.t.forEach((it, k) => {
+        const { tk } = it; g.font = fontOf(tk.st, fs, o);
+        if (tk.st.code) { g.fillStyle = 'rgba(22,24,28,.07)'; g.fillRect(x + it.x - 1, base - fs * 0.78, it.w + 2, fs * 0.98); }
+        g.fillStyle = o.color || INK;
+        g.fillText(tk.w, x + it.x + (tk.st.code ? 3 : 0), base);
+        if (tk.st.link) {                                   // enlaces: subrayado fino azul y zona pulsable
+          const prev = ln.t[k - 1], joined = prev && prev.tk.st.link === tk.st.link && tk.sp;
+          const x0 = x + (joined ? prev.x + prev.w : it.x);
+          g.fillStyle = LINKC; g.fillRect(x0, base + fs * 0.14, x + it.x + it.w - x0, Math.max(1.5, fs * 0.05));
+          if (o.links) o.links.push({ x: x0, y: base - fs * 0.82, w: x + it.x + it.w - x0, h: fs * 1.1, url: tk.st.link });
+        }
+      });
+    });
+  }
+  return y + lines.length * lh;
+}
+
+/* Nota a mano en bolígrafo negro: pequeña, discreta, sin flechas ni subrayados */
+function noteBlock(g, b, x, y, fs, draw, seed) {
+  const nfs = Math.round(fs * 0.98), lh = nfs * 1.05, maxW = TXT_W - 120;
+  g.font = `500 ${nfs}px ${HAND}`;
+  const lines = wrap(g, b.text, maxW), h = lines.length * lh + nfs * 0.5;
+  const top = b.low ? Math.max(y + fs * 0.6, LH - 118 - h - fs * 0.8) : y + fs * 0.5;   // «low»: abajo de la página; si no, justo tras el texto
+  if (draw) {
+    const r = rng(seed);
+    g.save(); g.translate(LW / 2, top + nfs * 0.8); g.rotate(((r() - 0.5) * 1.6 * Math.PI) / 180);
+    g.fillStyle = PEN; g.globalAlpha = 0.78; g.font = `500 ${nfs}px ${HAND}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    lines.forEach((l, i) => g.fillText(l, 0, i * lh));
+    g.restore();
+  }
+  return top + h;
+}
+
+/* Recorre los bloques de una página (draw=false solo mide) */
+function renderPage(g, pg, pageNo, draw) {
+  let y = TOP; const o = { draw, links: draw ? LINKS[pageNo] : null }, fs = FS, gap = fs * 0.6;
+  pg.blocks.forEach((b, bi) => {
+    if (b.t === 'back') return;                                  // «↑ Índice» solo existe en «Solo texto»
+    if (b.t === 'h1') y = flow(g, b.text, M_L, y, TXT_W, fs * 3.0, 1.0, { ...o, bold: true }) + fs * 0.3;
+    else if (b.t === 'h2') {
+      const sub = pg.blocks[bi - 1] && pg.blocks[bi - 1].t === 'h1';
+      y = flow(g, b.text, M_L, y, TXT_W, sub ? fs * 1.3 : fs * 1.65, 1.08, { ...o, bold: !sub, weight: 600 }) + (sub ? fs * 0.35 : fs * 0.5);
+    }
+    else if (b.t === 'h3') y = flow(g, b.text, M_L, y + fs * 0.2, TXT_W, fs * 1.12, 1.1, { ...o, bold: true, color: MUTED }) + fs * 0.4;
+    else if (b.t === 'p') y = flow(g, b.text, M_L, y, TXT_W, fs, 1.24, o) + gap;
+    else if (b.t === 'by') y = flow(g, b.text, M_L, y, TXT_W, fs * 1.05, 1.2, { ...o, italic: true, color: MUTED }) + gap;
+    else if (b.t === 'lead') y = flow(g, b.text, M_L, y, TXT_W, fs, 1.24, { ...o, bold: true }) + fs * 0.3;
+    else if (b.t === 'ol' || b.t === 'ul') {
+      const ind = b.t === 'ol' ? 50 : 38, first = b.start || 1;
+      b.items.forEach((it, n) => {
+        const top = y;
+        if (draw) {
+          g.fillStyle = INK;
+          if (b.t === 'ol') { g.font = `800 ${fs}px ${SANS}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(`${first + n}.`, M_L, top + fs * 1.24 / 2 + fs * 0.33); }
+          else { g.beginPath(); g.arc(M_L + 9, top + fs * 1.24 / 2, Math.max(3, fs * 0.1), 0, Math.PI * 2); g.fill(); }
+        }
+        y = flow(g, it.text, M_L + ind, y, TXT_W - ind, fs, 1.24, o) + fs * 0.4;
+      });
+      y += gap * 0.4;
+    }
+    else if (b.t === 'note') y = noteBlock(g, b, M_L, y, fs, draw, 31 + pageNo * 7 + bi);
+    else if (b.t === 'img') {
+      const im = IMGS[b.src];
+      if (!im) return;
+      const [sx, sw] = b.crop || [0, im.width];
+      if (b.fit === 'center') {                                  // sola, centrada y de tamaño moderado
+        const dw = Math.min(LW * 0.62, sw), k = dw / sw, dh = im.height * k;
+        if (draw) { g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(im, sx, 0, sw, im.height, (LW - dw) / 2, (LH - dh) / 2 - 20, dw, dh); g.restore(); }
+        y = LH - 150;
+      } else if (b.fit === 'rest') {                             // al final de la página: ocupa el hueco que queda
+        const avail = LH - 120 - y - gap, k = Math.min((LW - 2 * M_L) / sw, avail / im.height), dw = sw * k, dh = im.height * k;
+        if (draw) { g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(im, sx, 0, sw, im.height, (LW - dw) / 2, y + (avail - dh) / 2 + gap / 2, dw, dh); g.restore(); }
+        y += avail + gap;
+      } else if (b.fit === 'page') {                                    // sola en la página: lo más grande que cabe, centrada
+        const k = Math.min((LW - 90) / sw, (LH - 190) / im.height), dw = sw * k, dh = im.height * k;
+        if (draw) { g.save(); g.globalCompositeOperation = 'multiply'; g.filter = 'contrast(1.3)'; g.drawImage(im, sx, 0, sw, im.height, (LW - dw) / 2, (LH - dh) / 2, dw, dh); g.restore(); }
+        y = LH - 150;
+      } else {                                                   // ancho completo de la página
+        const dw = LW, dh = dw * (im.height / sw);
+        if (draw) { g.save(); g.globalCompositeOperation = 'multiply'; g.filter = 'contrast(1.3)'; g.drawImage(im, sx, 0, sw, im.height, 0, y, dw, dh); g.restore(); }
+        y += dh + gap;
+      }
+    }
+  });
+  return y;
+}
+function drawPage(pageNo) {
+  const pg = PAGES[pageNo - 1], [c, g] = makeCanvas(LW, LH);
+  paperBase(g, LW, LH, pageNo % 2 === 0);                         // las pares quedan a la izquierda de la doble página
+  LINKS[pageNo] = [];
+  PAGE_END[pageNo] = Math.round(renderPage(g, pg, pageNo, true));
+  if (!pg.solo) {
+    g.fillStyle = 'rgba(22,24,28,.5)'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = `600 30px ${SANS}`;
+    g.fillText(String(pageNo), LW / 2, LH - 62);
+  }
+  return toTexture(c);
+}
+
+/* ------------------------------------------------------------------ escena */
+const canvas = $('gl');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+} catch (e) {
+  $('loading').textContent = 'Este dispositivo no puede mostrar el libro en 3D. Abro el texto.';
+  setTimeout(() => { $('loading').classList.add('done'); openReader(); }, 700);
+  $('btnText').addEventListener('click', () => openReader());
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+
+const FOV = 36, TILT = 0.16, TAN = Math.tan((FOV * Math.PI) / 360);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#0b0f14');
+const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 120);
+
+/* Luz: entorno suave (reflejos tenues), ambiente, una lámpara fría y ligera con sombra suave, fija, y un contraluz frío. */
+try {
+  const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.32;
+} catch (e) { /* sin mapa de entorno: la escena sigue iluminada con las luces */ }
+scene.add(new THREE.HemisphereLight(0xc4d2e6, 0x1b2129, 0.8));
+const LAMP_BASE = new THREE.Vector3(-1.8, 14, 1.6);   // casi cenital: la sombra cae bajo el libro y no a un lado
+const lamp = new THREE.SpotLight(0xe2ebf8, 4.6, 0, 0.85, 0.55, 0);
+lamp.position.copy(LAMP_BASE); lamp.castShadow = true;
+lamp.shadow.mapSize.set(S < 1 ? 1024 : 2048, S < 1 ? 1024 : 2048);
+lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.025;
+lamp.shadow.camera.near = 2; lamp.shadow.camera.far = 30;
+scene.add(lamp, lamp.target);
+const rim = new THREE.DirectionalLight(0xb4c8f0, 0.6); rim.position.set(5, 4, -5); scene.add(rim);
+
+// Mesa: foto cenital. Se gira 90° en vertical para aprovechar la pantalla del teléfono.
+const IMG_W = 16; let IMG_H = 9;
+const tableRoot = new THREE.Group(); scene.add(tableRoot);
+const tableMat = new THREE.MeshStandardMaterial({ color: 0x1a2028, roughness: 1, metalness: 0 });
+const tablePlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), tableMat);
+tablePlane.rotation.x = -Math.PI / 2; tablePlane.scale.set(IMG_W, IMG_H, 1); tableRoot.add(tablePlane);
+
+// Bordes oscuros de la mesa (sobre la mesa y por debajo del libro: las hojas no se oscurecen)
+const vigCanvas = document.createElement('canvas'); vigCanvas.width = vigCanvas.height = 256;
+{ const g = vigCanvas.getContext('2d'); const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  r.addColorStop(0, 'rgba(2,5,9,0)'); r.addColorStop(0.5, 'rgba(2,5,9,0)'); r.addColorStop(1, 'rgba(2,5,9,0.72)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); }
+const tableVignette = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(vigCanvas), transparent: true, depthWrite: false, toneMapped: false }));
+tableVignette.rotation.x = -Math.PI / 2; tableVignette.position.y = 0.004; tableVignette.scale.set(IMG_W, IMG_H, 1); tableRoot.add(tableVignette);
+
+// Sombra de contacto suave bajo el libro
+const blobCanvas = document.createElement('canvas'); blobCanvas.width = blobCanvas.height = 128;
+{ const g = blobCanvas.getContext('2d'); const r = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+  r.addColorStop(0, 'rgba(0,0,0,0.85)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }
+const blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blobCanvas), transparent: true, depthWrite: false, opacity: 0 }));
+blob.rotation.x = -Math.PI / 2; blob.position.y = 0.006; scene.add(blob);
+// Sombra de contacto con la forma del libro: un rectángulo difuminado, algo mayor que él
+const contactCanvas = document.createElement('canvas'); contactCanvas.width = contactCanvas.height = 256;
+{ const g = contactCanvas.getContext('2d'); g.fillStyle = '#000';
+  for (let i = 0; i < 30; i++) { const m = 14 + i * 1.4; g.globalAlpha = 0.05;
+    g.beginPath(); (g.roundRect || g.rect).call(g, m, m, 256 - 2 * m, 256 - 2 * m, 14); g.fill(); } }
+const contact = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(contactCanvas), transparent: true, depthWrite: false, opacity: 0 }));
+contact.rotation.x = -Math.PI / 2; contact.position.y = 0.007; scene.add(contact);
+
+/* ------------------------------------------------------------------ libro */
+await Promise.race([
+  Promise.all(['500 40px "Darker Grotesque"', '800 40px "Darker Grotesque"', '600 40px "Darker Grotesque"', '600 40px Caveat']
+    .map((f) => document.fonts.load(f))),
+  new Promise((r) => setTimeout(r, 3000)),
+]).catch(() => {});
+
+// Artes reales (portada, contraportada, lomo) e ilustraciones. Si alguno no carga, se usan respaldos dibujados.
+const [imgFront, imgBack, imgSpine, ...ills] = await Promise.all(
+  ['cover.webp', 'back.webp', 'spine.webp', 'ill-capsula.jpg', 'ill-vocab.jpg', 'ill-ramas.jpg', 'ill-diagrama.jpg', 'ill-rostro.jpg'].map(loadImg));
+IMGS['ill-capsula.jpg'] = ills[0]; IMGS['ill-vocab.jpg'] = ills[1]; IMGS['ill-ramas.jpg'] = ills[2]; IMGS['ill-diagrama.jpg'] = ills[3]; IMGS['ill-rostro.jpg'] = ills[4];
+const frontTex = imgFront ? imgTexture(imgFront) : frontCover();
+const backTex = imgBack ? imgTexture(imgBack) : backCover();
+
+const content = new BookContent();
+content.direction = BookDirection.LeftToRight;
+// Guardas blancas dentro de las tapas. Las páginas ocupan las caras 1..NPAGES; la librería completa hasta un múltiplo de 4 con caras en blanco.
+content.covers = [frontTex, endpaper(CH, true), endpaper(CH, false), backTex];
+content.pages = [];
+for (let n = 1; n <= NPAGES; n++) content.pages.push(drawPage(n));
+for (let n = NPAGES; n % 4 !== 0; n++) content.pages.push(endpaper(LH, n % 2 === 1 ? false : true));
+
+const binding = new GluedBookBinding();
+binding.setup.hingeGap = 0.006; binding.setup.glueFlexWidth = 0.1;
+binding.setup.spineTexture = imgSpine ? spineFromImage(imgSpine, 0.1) : spineTex(0.1);
+binding.setup.spineColor = new THREE.Color('#050505');
+
+// Tapa dura: tablas finas y rígidas, con un saliente pequeño sobre las hojas; hojas blancas
+const book = new Book({
+  content, binding, castShadows: true, alignToGround: true,
+  pagePaperSetup: { width: 2.04, height: 3.06, thickness: 0.04, stiffness: 0.18, color: new THREE.Color(1, 0.99, 0.97), material: null },
+  coverPaperSetup: { width: 2.1, height: 3.13, thickness: 0.03, stiffness: 1, rigid: true, color: new THREE.Color(1, 1, 1), material: null },
+});
+book.init();
+PAPERS = book.paperCount; LAST_SPREAD = PAPERS - 2; CLOSED_BACK = PAPERS - 1;
+const holder = new THREE.Group(); scene.add(holder); holder.add(book);
+
+// Lomo recto: la librería lo dibuja como una curva (lomo redondo); se sustituye por una recta entre las dos tapas
+(function flattenSpine() {
+  const bound = book.bound;
+  if (!bound || typeof bound.caseCurve !== 'function') return;
+  const orig = bound.caseCurve.bind(bound);
+  bound.caseCurve = () => {
+    const c = orig(), h = c.cubic(0), d = c.cubic(1), dx = d.x - h.x, dy = d.y - h.y, len = Math.hypot(dx, dy) || 1;
+    return { ...c, cubic: (m) => new THREE.Vector2(h.x + dx * m, h.y + dy * m), normalAt: () => new THREE.Vector2(dy / len, -dx / len) };
+  };
+})();
+for (let i = 0; i < 8; i++) book.update(0.016);
+
+// Medidas reales del libro cerrado: sirven para centrarlo
+const bb0 = new THREE.Box3().setFromObject(book);
+const COVER_W = bb0.max.x, BH = bb0.max.z - bb0.min.z, THICK = bb0.max.y - bb0.min.y;
+const closedCx = (bb0.min.x + bb0.max.x) / 2, zc = (bb0.min.z + bb0.max.z) / 2;
+
+// Proporción real de la cara del lomo (ancho / alto), medida en la malla: así el arte se recorta sin estirarse
+function measureSpine() {
+  holder.updateMatrixWorld(true);
+  let res = null;
+  book.traverse((o) => {
+    if (res || !o.isMesh || !Array.isArray(o.material) || !o.geometry.groups.length) return;
+    const gi = o.geometry.groups.find((gr) => { const m = o.material[gr.materialIndex]; return m && m.map === binding.setup.spineTexture; });
+    if (!gi) return;
+    const geo = o.geometry, pos = geo.getAttribute('position'), uv = geo.getAttribute('uv'), idx = geo.index;
+    const v = new THREE.Vector3(); const box = new THREE.Box3();
+    let umin = 1e9, umax = -1e9, vmin = 1e9, vmax = -1e9, loY = null, hiY = null;
+    for (let k = gi.start; k < gi.start + gi.count; k++) {
+      const i = idx ? idx.getX(k) : k;
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); box.expandByPoint(v);
+      const u = uv.getX(i), w = uv.getY(i);
+      umin = Math.min(umin, u); umax = Math.max(umax, u); vmin = Math.min(vmin, w); vmax = Math.max(vmax, w);
+      if (!loY || v.y < loY.y) loY = { y: v.y, u, w };
+      if (!hiY || v.y > hiY.y) hiY = { y: v.y, u, w };
+    }
+    const dy = box.max.y - box.min.y, dz = box.max.z - box.min.z;
+    // ¿qué eje de la textura recorre el grosor? el que más cambia entre el punto más bajo y el más alto
+    const uAlongThickness = Math.abs(hiY.u - loY.u) >= Math.abs(hiY.w - loY.w);
+    const uSpan = Math.max(1e-6, umax - umin), vSpan = Math.max(1e-6, vmax - vmin);
+    const widthPerFullTexture = uAlongThickness ? dy / uSpan : dz / uSpan;
+    const heightPerFullTexture = uAlongThickness ? dz / vSpan : dy / vSpan;
+    res = { ratio: widthPerFullTexture / heightPerFullTexture, dy, dz, uSpan, vSpan, uAlongThickness, mesh: o, mi: gi.materialIndex };
+  });
+  return res;
+}
+const SPINE = measureSpine();
+const spineRatio = SPINE && isFinite(SPINE.ratio) ? clamp(SPINE.ratio, 0.03, 0.2) : THICK / BH;
+const spineFinal = imgSpine ? spineFromImage(imgSpine, spineRatio) : spineTex(spineRatio);
+binding.setup.spineTexture = spineFinal;
+// la librería solo lee la textura al construir la caja: se la ponemos también al material que ya existe
+if (SPINE && SPINE.mesh) { const sm = SPINE.mesh.material[SPINE.mi]; if (sm) { sm.map = spineFinal; sm.needsUpdate = true; } }
+for (let i = 0; i < 3; i++) book.update(0.016);
+book.position.set(-closedCx, 0, -zc);
+
+// Acabado mate: la librería usa MeshStandardMaterial, así que se afina rugosidad y relieve de la tela
+const bump = clothBump();
+function tuneMaterials() {
+  book.traverse((o) => {
+    if (!o.isMesh) return;
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+      if (!m || !m.isMeshStandardMaterial || m.userData.tunedFor === m.map) return;
+      m.userData.tunedFor = m.map; m.metalness = 0;
+      const cloth = (m.map && (m.map === frontTex || m.map === backTex || m.map === binding.setup.spineTexture)) || (!m.map && m.color.getHex() === 0x050505);
+      m.roughness = cloth ? 0.76 : 1;               // cubierta mate (soft-touch) con un brillo ancho y suave; papel sin brillo
+      m.envMapIntensity = cloth ? 0.35 : 0.12;      // el papel no brilla: sin reflejo de la lámpara ni del entorno
+      if (cloth) { m.bumpMap = bump; m.bumpScale = 0.45; m.needsUpdate = true; }
+    });
+  });
+}
+tuneMaterials();
+
+new THREE.TextureLoader().load('table.jpg', (t) => {
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  IMG_H = IMG_W * (t.image.height / t.image.width);
+  tablePlane.scale.set(IMG_W, IMG_H, 1); tableVignette.scale.set(IMG_W, IMG_H, 1);
+  tableMat.map = t; tableMat.color.set(0xe6e8ec); tableMat.needsUpdate = true; layout();
+});
+
+/* ------------------------------------------------------------------ cámara, zoom y encuadre */
+let W = 1, H = 1, portrait = false;
+const camNow = { pos: new THREE.Vector3(0, 10, 2), target: new THREE.Vector3() };
+let camTok = 0, shake = 0;
+let userZoom = 1, zoomGoal = 1; const pan = new THREE.Vector3();
+let zoomAnchor = { x: 0, y: 0 };
+const MARGIN = 0.05;
+
+function poseFor(mode) {
+  const a = W / H; let fh;
+  if (mode === 'intro') {
+    const iw = portrait ? IMG_H : IMG_W, ih = portrait ? IMG_W : IMG_H;
+    const fw = portrait ? Math.min(5.8, iw * 0.94) : Math.min(iw * 0.94, ih * 0.94 * a);
+    fh = fw / a;
+  } else {
+    const reqW = 2 * COVER_W * 1.08, reqH = BH * 1.1;
+    fh = Math.max(reqH / (1 - 2 * MARGIN), reqW / a);
+  }
+  const target = new THREE.Vector3(0, 0, 0);
+  const D = fh / (2 * TAN);
+  return { pos: target.clone().add(new THREE.Vector3(0, D * Math.cos(TILT), D * Math.sin(TILT))), target };
+}
+function camTo(pose, ms) {
+  const tok = ++camTok; const p0 = camNow.pos.clone(), t0 = camNow.target.clone();
+  return tween(ms, (t) => {
+    if (tok !== camTok) return;
+    const e = easeInOut(t); camNow.pos.lerpVectors(p0, pose.pos, e); camNow.target.lerpVectors(t0, pose.target, e);
+  });
+}
+const cpos = new THREE.Vector3(), ctar = new THREE.Vector3();
+function applyCamera(extraY = 0) {
+  ctar.copy(camNow.target).add(pan);
+  cpos.copy(camNow.pos).sub(camNow.target).multiplyScalar(1 / userZoom).add(ctar);
+  camera.position.copy(cpos); camera.position.y += extraY;
+  camera.lookAt(ctar); camera.updateMatrixWorld(true);
+}
+const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), tmpV = new THREE.Vector3();
+function rayAt(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera); return raycaster.ray;
+}
+function groundAt(cx, cy, y = 0, out = new THREE.Vector3()) {
+  const ray = rayAt(cx, cy); const t = (y - ray.origin.y) / ray.direction.y; return ray.at(t, out);
+}
+const panAllowed = () => state === 'reading';
+const zoomMax = () => (state === 'reading' ? 3.4 : 2.4);
+// Al alejar, la vista nunca sale de la foto de la mesa
+function zoomMin() {
+  const vis = 2 * TAN * camNow.pos.distanceTo(camNow.target), a = W / H;
+  const iw = portrait ? IMG_H : IMG_W, ih = portrait ? IMG_W : IMG_H;
+  return Math.max(0.3, vis / (ih * 0.9), (vis * a) / (iw * 0.9));
+}
+function clampPan() {
+  const lim = panAllowed() ? Math.max(0, 1 - 1 / userZoom) * 4.2 : 0;
+  pan.x = clamp(pan.x, -lim, lim); pan.z = clamp(pan.z, -lim * 0.8, lim * 0.8); pan.y = 0;
+}
+// Zoom hacia un punto: lo que hay bajo (prev) queda bajo (next) tras acercar
+function zoomAround(prevX, prevY, nextX, nextY, factor) {
+  const nz = clamp(userZoom * factor, zoomMin(), zoomMax());
+  const p0 = groundAt(prevX, prevY, 0, new THREE.Vector3());
+  userZoom = nz; applyCamera(0);
+  if (panAllowed()) {
+    const q = groundAt(nextX, nextY, 0, new THREE.Vector3());
+    pan.x += p0.x - q.x; pan.z += p0.z - q.z; clampPan(); applyCamera(0);
+  } else { pan.set(0, 0, 0); applyCamera(0); }
+}
+function resetView(ms = 700) {
+  const z0 = userZoom, p0 = pan.clone();
+  zoomGoal = 1;
+  return tween(ms, (t) => { const e = easeInOut(t); userZoom = z0 + (1 - z0) * e; pan.lerpVectors(p0, new THREE.Vector3(), e); zoomGoal = userZoom; });
+}
+function snapCam() { const p = poseFor(camMode()); camTok++; camNow.pos.copy(p.pos); camNow.target.copy(p.target); }
+
+/* ------------------------------------------------------------------ estado */
+let state = 'loading';
+const setState = (s) => { state = s; document.body.dataset.state = s; };
+const camMode = () => (state === 'reading' || state === 'opening' ? 'spread' : 'intro');
+
+function layout() {
+  const r = $('app').getBoundingClientRect();
+  W = Math.max(1, r.width); H = Math.max(1, r.height); portrait = W / H < 0.9;
+  renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
+  tableRoot.rotation.y = portrait ? Math.PI / 2 : 0;
+  snapCam();
+}
+new ResizeObserver(layout).observe($('app'));
+layout();
+
+/* orientación del libro. Ejes de pantalla (cámara casi cenital): derecha = +X, arriba = -Z, hacia el espectador = +Y */
+const AX_UP = new THREE.Vector3(0, 0, -1), AX_RIGHT = new THREE.Vector3(1, 0, 0);
+const qa = new THREE.Quaternion();
+const FRONT = new THREE.Quaternion().setFromAxisAngle(AX_RIGHT, TILT);   // la cubierta mira de frente a la cámara
+const FLAT = new THREE.Quaternion();
+const FLOAT_Y = 1.9;
+let closeAfterOpen = false;
+const baseQ = FRONT.clone();
+holder.quaternion.copy(baseQ); holder.position.y = FLOAT_Y;
+const swayQ = new THREE.Quaternion(), swayE = new THREE.Euler();
+let swayAmp = REDUCED ? 0 : 1;
+const vel = new THREE.Vector2();
+function rotateBy(ax, ay) {
+  baseQ.premultiply(qa.setFromAxisAngle(AX_UP, ax));
+  baseQ.premultiply(qa.setFromAxisAngle(AX_RIGHT, ay)); baseQ.normalize();
+}
+
+/* ------------------------------------------------------------------ paso de página y estado de lectura */
+const autoTurn = new AutoTurnSettings(); autoTurn.mode = AutoTurnMode.Edge;
+const spreadIndex = () => Math.round(book.openProgress * PAPERS) - 1;   // -1 cerrado delante, 0..LAST_SPREAD abierto, CLOSED_BACK cerrado detrás
+const bookBusy = () => book.isAutoTurning || book.isTurning || book.hasPendingAutoTurns;
+const canNext = (sp) => sp === -1 || (sp >= 0 && sp < LAST_SPREAD);
+const canPrev = (sp) => sp === CLOSED_BACK || (sp >= 1 && sp <= LAST_SPREAD);
+function next() { const sp = spreadIndex(); if (state === 'reading' && !bookBusy() && canNext(sp)) book.startAutoTurning(AutoTurnDirection.Next, autoTurn, 1, 0); }
+function prev() { const sp = spreadIndex(); if (state === 'reading' && !bookBusy() && canPrev(sp)) book.startAutoTurning(AutoTurnDirection.Back, autoTurn, 1, 0); }
+let lastAnnounce = '';
+function announce() {
+  const sp = spreadIndex(); let txt;
+  if (sp < 0) txt = 'Libro cerrado, portada'; else if (sp > LAST_SPREAD) txt = 'Libro cerrado, contraportada';
+  else {
+    const [l, r] = pagesOfSpread(sp);
+    txt = l && r ? `Páginas ${l} y ${r} de ${NPAGES}` : (l || r) ? `Página ${l || r} de ${NPAGES}` : 'Páginas en blanco';
+  }
+  if (txt !== lastAnnounce) { $('sr').textContent = txt; lastAnnounce = txt; }
+}
+
+/* ------------------------------------------------------------------ secuencia: caer, abrir, leer, cerrar */
+function fallCurve(t, y0) {
+  if (t < 0.62) { const u = t / 0.62; return y0 * (1 - u * u); }
+  if (t < 0.82) { const u = (t - 0.62) / 0.2; return 0.4 * 4 * u * (1 - u); }
+  if (t < 0.93) { const u = (t - 0.82) / 0.11; return 0.11 * 4 * u * (1 - u); }
+  return 0;
+}
+async function dropBook() {
+  if (state !== 'intro') return;
+  setState('falling'); swayAmp = 0; vel.set(0, 0);
+  const q0 = holder.quaternion.clone(), y0 = holder.position.y; let hit = false;
+  resetView(500);
+  await tween(1500, (t) => {
+    holder.quaternion.slerpQuaternions(q0, FLAT, easeOut(clamp(t / 0.55, 0, 1)));
+    holder.position.y = fallCurve(t, y0);
+    if (!hit && t >= 0.62) { hit = true; shake = REDUCED ? 0 : 0.09; }
+  });
+  holder.position.y = 0; holder.quaternion.copy(FLAT);
+  await sleep(260);
+  openBook();
+}
+async function openBook() {
+  setState('opening'); cxTarget = 0;
+  book.startAutoTurning(AutoTurnDirection.Next, autoTurn, 1, 0);
+  const zoom = camTo(poseFor('spread'), 1900);
+  await sleep(450);
+  await until(() => !bookBusy());
+  await zoom;
+  setState('reading'); announce();
+  if (closeAfterOpen) { closeAfterOpen = false; closeBook(); }
+}
+async function closeBook() {
+  if (state !== 'reading') return;
+  setState('closing');
+  if (book.isTurning) book.stopTurning();
+  resetView(900);
+  await until(() => !bookBusy());                        // si hay una hoja en movimiento, se espera a que termine
+  const turns = Math.round(book.openProgress * PAPERS);
+  if (turns > 0) book.startAutoTurning(AutoTurnDirection.Back, autoTurn, turns, 0.1);
+  const zoom = camTo(poseFor('intro'), 2000);
+  await sleep(450);
+  await until(() => !bookBusy());
+  await zoom;
+  setState('lifting');
+  const y0 = holder.position.y, q0 = holder.quaternion.clone();
+  await tween(1200, (t) => {
+    const e = easeOut(t);
+    holder.position.y = y0 + (FLOAT_Y - y0) * e;
+    holder.quaternion.slerpQuaternions(q0, FRONT, e);
+  });
+  baseQ.copy(FRONT); vel.set(0, 0); swayAmp = REDUCED ? 0 : 1; lastAnnounce = '';
+  setState('intro'); $('sr').textContent = 'Libro cerrado sobre la mesa';
+}
+
+/* ------------------------------------------------------------------ geometría de toque */
+const bbox = new THREE.Box3();
+// Dónde cae un toque sobre el libro abierto: dentro o fuera, y si es la esquina inferior de la izquierda o la derecha
+function bookRegion(cx, cy) {
+  holder.updateMatrixWorld(true); bbox.setFromObject(book);
+  const y = bbox.max.y * 0.85; const p = groundAt(cx, cy, y, tmpV);
+  const pad = 0.05;
+  const inside = p.x >= bbox.min.x - pad && p.x <= bbox.max.x + pad && p.z >= bbox.min.z - pad && p.z <= bbox.max.z + pad;
+  let corner = null;
+  if (inside) {
+    const spineX = book.position.x, hw = Math.max(0.5, (bbox.max.x - bbox.min.x) / 2);
+    const dx = p.x - spineX, fz = (p.z - bbox.min.z) / Math.max(0.1, bbox.max.z - bbox.min.z);
+    const outer = (dx > 0 ? bbox.max.x - spineX : spineX - bbox.min.x);
+    if (fz > 0.6 && Math.abs(dx) > outer * 0.5) corner = dx > 0 ? 'next' : 'prev';
+    void hw;
+  }
+  return { inside, corner };
+}
+// Punto del libro bajo el puntero, en coordenadas de la página (lienzo de 960×1440)
+function pageHit(cx, cy) {
+  const sp = spreadIndex(); if (sp < 0 || sp > LAST_SPREAD) return null;
+  holder.updateMatrixWorld(true); rayAt(cx, cy);
+  const hits = raycaster.intersectObject(book, true);
+  let p;
+  if (hits.length) p = hits[0].point;
+  else { bbox.setFromObject(book); p = groundAt(cx, cy, bbox.max.y * 0.85, tmpV); }
+  const PW = 2.04, PH = 3.06, dx = p.x - book.position.x;
+  const [l, r] = pagesOfSpread(sp), pageNo = dx >= 0 ? r : l; if (!pageNo) return null;
+  const lx = ((dx - (dx >= 0 ? 0 : -PW)) / PW) * LW, ly = ((p.z + PH / 2) / PH) * LH;
+  if (lx < 0 || lx > LW || ly < 0 || ly > LH) return null;
+  return { pageNo, lx, ly };
+}
+function linkAt(cx, cy) {
+  const h = pageHit(cx, cy); if (!h || !LINKS[h.pageNo]) return null;
+  return LINKS[h.pageNo].find((r) => h.lx >= r.x - 16 && h.lx <= r.x + r.w + 16 && h.ly >= r.y - 20 && h.ly <= r.y + r.h + 20) || null;
+}
+function goToPage(n) {                                 // salta a la doble página donde está la página n
+  if (state !== 'reading' || bookBusy()) return;
+  const d = Math.floor(n / 2) - spreadIndex(); if (!d) return;
+  book.startAutoTurning(d > 0 ? AutoTurnDirection.Next : AutoTurnDirection.Back, autoTurn, Math.abs(d), 0.12);
+}
+function activateLink(url) {
+  if (url.startsWith('#')) { const n = ANCHOR_PAGE[url.slice(1)]; if (n) goToPage(n); return; }
+  const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function overBookIntro(cx, cy) {
+  holder.updateMatrixWorld(true);
+  rayAt(cx, cy);
+  if (raycaster.intersectObject(book, true).length) return true;
+  holder.getWorldPosition(tmpV); const d = camera.position.distanceTo(tmpV);
+  const rPx = (1.9 / (2 * TAN * d)) * canvas.clientHeight;
+  const p = tmpV.clone().project(camera); const r = canvas.getBoundingClientRect();
+  const sx = (p.x * 0.5 + 0.5) * r.width + r.left, sy = (-p.y * 0.5 + 0.5) * r.height + r.top;
+  return Math.hypot(cx - sx, cy - sy) < rPx * 0.85;
+}
+function handleTap(cx, cy) {
+  if (state === 'intro') { if (overBookIntro(cx, cy)) dropBook(); return; }
+  // Un toque fuera durante la apertura se recuerda y cierra el libro en cuanto termina de abrirse
+  if (state === 'opening') { if (!bookRegion(cx, cy).inside) closeAfterOpen = true; return; }
+  if (state !== 'reading') return;
+  const { inside, corner } = bookRegion(cx, cy); const sp = spreadIndex();
+  if (!inside) { closeBook(); return; }                  // tocar fuera: volver a la pantalla principal
+  if (bookBusy()) return;
+  const lk = linkAt(cx, cy); if (lk) { activateLink(lk.url); return; }       // enlaces: abren la web o saltan a su página
+  if (corner === 'next') next(); else if (corner === 'prev') prev();
+  else if (sp === -1) next(); else if (sp === CLOSED_BACK) prev();   // libro cerrado dentro de la lectura: tocarlo lo abre
+}
+
+/* ------------------------------------------------------------------ entrada del puntero */
+const pointers = new Map();
+let drag = null, pinch = null, lastHover = 0;
+function startPinch() {
+  const [a, b] = [...pointers.values()];
+  if (drag && drag.mode === 'turn') book.stopTurning();
+  drag = null;
+  pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+}
+function movePinch() {
+  const [a, b] = [...pointers.values()]; if (!a || !b) return;
+  const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+  if (state === 'intro' || state === 'reading') { zoomAround(pinch.cx, pinch.cy, cx, cy, dist / pinch.dist); zoomGoal = userZoom; }
+  pinch.dist = dist; pinch.cx = cx; pinch.cy = cy;
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && e.button > 0) return;
+  // Un puntero que no llegó a soltarse no debe bloquear los toques siguientes
+  const now = performance.now();
+  if (e.pointerType === 'mouse') { pointers.clear(); pinch = null; }
+  else for (const [id, q] of pointers) if (now - q.t > 2500) pointers.delete(id);
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* algunos navegadores lo rechazan */ }
+  canvas.focus({ preventScroll: true });
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now });
+  if (pointers.size < 2) pinch = null;
+  if (pointers.size === 2) { startPinch(); return; }
+  if (pointers.size > 2) return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.timeStamp, moved: false, mode: null,
+           downRay: rayAt(e.clientX, e.clientY).clone() };
+  if (state === 'intro') { drag.mode = 'rotate'; swayAmp = 0; vel.set(0, 0); canvas.style.cursor = 'grabbing'; }
+});
+canvas.addEventListener('pointermove', (e) => {
+  const pt = pointers.get(e.pointerId); if (pt) { pt.x = e.clientX; pt.y = e.clientY; pt.t = performance.now(); }
+ 
+  if (pinch) { movePinch(); return; }
+  if (!drag || drag.id !== e.pointerId) {
+    const now = performance.now();
+    if (now - lastHover > 90) {
+      lastHover = now;
+      if (state === 'intro') canvas.style.cursor = overBookIntro(e.clientX, e.clientY) ? 'grab' : 'default';
+      else if (state === 'reading' && !bookBusy()) { const { corner } = bookRegion(e.clientX, e.clientY); canvas.style.cursor = (corner || linkAt(e.clientX, e.clientY)) ? 'pointer' : 'default'; }
+    }
+    return;
+  }
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y; const px = drag.x, py = drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > (e.pointerType === 'touch' ? 16 : 10)) {
+    drag.moved = true;
+    if (state === 'reading' && !drag.mode) {
+      drag.mode = (!bookBusy() && book.startTurning(drag.downRay)) ? 'turn' : 'pan';
+      if (drag.mode === 'pan') canvas.style.cursor = 'grabbing';
+    }
+  }
+  if (drag.mode === 'rotate') { const k = 0.0085; rotateBy(dx * k, dy * k); vel.set(dx * k, dy * k); }
+  else if (drag.mode === 'turn' && drag.moved) book.updateTurning(rayAt(e.clientX, e.clientY));
+  else if (drag.mode === 'pan' && drag.moved && panAllowed()) {
+    const p0 = groundAt(px, py, 0, new THREE.Vector3()), p1 = groundAt(e.clientX, e.clientY, 0, new THREE.Vector3());
+    pan.x += p0.x - p1.x; pan.z += p0.z - p1.z; clampPan();
+  }
+});
+function endPointer(e, cancelled) {
+  pointers.delete(e.pointerId);
+  if (pinch) { if (pointers.size < 2) pinch = null; drag = null; return; }
+  if (!drag || drag.id !== e.pointerId) return;
+  const d = drag; drag = null; canvas.style.cursor = state === 'intro' ? 'grab' : 'default';
+  if (d.mode === 'turn') book.stopTurning();
+  // Toque = pulsación sin desplazamiento, dure lo que dure. Sin zoom no hay nada que desplazar,
+  // así que un gesto corto que empieza fuera del libro también cuenta como toque.
+  const dist = Math.hypot(e.clientX - d.sx, e.clientY - d.sy);
+  const asTap = !d.moved || (d.mode === 'pan' && userZoom <= 1.02 && dist < 36);
+  if (!cancelled && asTap) handleTap(d.moved ? d.sx : e.clientX, d.moved ? d.sy : e.clientY);
+}
+// Si la ventana pierde el foco a mitad de un gesto, se descarta el gesto
+window.addEventListener('blur', () => { pointers.clear(); pinch = null; drag = null; if (book.isTurning) book.stopTurning(); });
+canvas.addEventListener('lostpointercapture', (e) => { if (!drag || drag.id !== e.pointerId) pointers.delete(e.pointerId); });
+canvas.addEventListener('pointerup', (e) => endPointer(e, false));
+canvas.addEventListener('pointercancel', (e) => endPointer(e, true));
+canvas.addEventListener('wheel', (e) => {
+  if (state !== 'intro' && state !== 'reading') return;
+  e.preventDefault();
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  zoomGoal = clamp(zoomGoal * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0016)), zoomMin(), zoomMax());
+  zoomAnchor = { x: e.clientX, y: e.clientY };
+}, { passive: false });
+
+$('btnText').addEventListener('click', () => {
+  const sp = spreadIndex();
+  const [l, r] = sp >= 0 && sp <= LAST_SPREAD ? pagesOfSpread(sp) : [0, 0];
+  openReader(state === 'reading' ? (l || r || 0) : 0);
+});
+document.addEventListener('keydown', (e) => {
+  if (!reader.hidden) { if (e.key === 'Escape') closeReader(); return; }
+  if (e.target && e.target.closest && e.target.closest('button')) { if (e.key === 'Enter' || e.key === ' ') return; }
+  const mid = { x: innerWidth / 2, y: innerHeight / 2 };
+  if (e.key === 'ArrowRight') next();
+  else if (e.key === 'ArrowLeft') prev();
+  else if (e.key === 'Escape') closeBook();
+  else if ((e.key === '+' || e.key === '=') && (state === 'intro' || state === 'reading')) { zoomGoal = clamp(zoomGoal * 1.25, zoomMin(), zoomMax()); zoomAnchor = mid; }
+  else if ((e.key === '-' || e.key === '_') && (state === 'intro' || state === 'reading')) { zoomGoal = clamp(zoomGoal / 1.25, zoomMin(), zoomMax()); zoomAnchor = mid; }
+  else if (e.key === '0') { resetView(500); }
+  else if ((e.key === 'Enter' || e.key === ' ') && state === 'intro') { e.preventDefault(); dropBook(); }
+  else if (e.key === 't' || e.key === 'T') { $('btnText').click(); }
+});
+
+/* ------------------------------------------------------------------ bucle */
+let cx = closedCx, cxTarget = closedCx;         // desplazamiento para centrar el libro cerrado
+function cxFromProgress(p) {
+  if (p <= 0.5) return closedCx * (1 - clamp(p * PAPERS, 0, 1));
+  return -closedCx * clamp((p - (PAPERS - 1) / PAPERS) * PAPERS, 0, 1);
+}
+const clock = { last: performance.now() };
+let frames = 0, bobT = 0;
+const UPV = new THREE.Vector3(0, 1, 0);
+function frameLoop(now) {
+  requestAnimationFrame(frameLoop);
+  const dt = Math.min((now - clock.last) / 1000, 0.05); clock.last = now;
+  bobT += dt;
+
+  // Intro: un balanceo mínimo que invita a tocar; se detiene en cuanto se interactúa
+  if (state === 'intro' || state === 'lifting') {
+    if (state === 'intro') {
+      if (!drag && vel.lengthSq() > 1e-8) { rotateBy(vel.x, vel.y); vel.multiplyScalar(Math.pow(0.04, dt)); }
+      if (!REDUCED) holder.position.y = FLOAT_Y + Math.sin(bobT * 1.3) * 0.05;
+      swayE.set(Math.sin(bobT * 0.5 + 1) * 0.02 * swayAmp, Math.sin(bobT * 0.9) * 0.17 * swayAmp, 0);
+      swayQ.setFromEuler(swayE);
+      holder.quaternion.copy(baseQ).premultiply(swayQ);
+    }
+  }
+  if (state === 'reading' || state === 'closing') cxTarget = cxFromProgress(book.openProgress);
+  cx += (cxTarget - cx) * Math.min(1, dt * 7);
+  book.position.x = -cx;
+
+  // zoom suave hacia el punto señalado
+  if (Math.abs(Math.log(zoomGoal / userZoom)) > 0.0008 && !pinch && (state === 'intro' || state === 'reading')) {
+    const f = Math.pow(zoomGoal / userZoom, Math.min(1, dt * 12));
+    zoomAround(zoomAnchor.x, zoomAnchor.y, zoomAnchor.x, zoomAnchor.y, f);
+  }
+
+  book.update(dt);
+  if (frames % 20 === 0) tuneMaterials();
+
+  // la lámpara es fija; solo apunta al libro
+  lamp.target.position.set(holder.position.x, 0, holder.position.z);
+
+  // sombra de contacto: más grande y tenue cuanto más alto está el libro
+  const hgt = holder.position.y;
+  const open = 1 - Math.min(1, Math.abs(cx) / Math.max(0.1, closedCx));
+  const bw = COVER_W * (1.25 + 0.95 * open) + hgt * 0.5, bh = BH * 1.2 + hgt * 0.5;
+  const fl = Math.min(1, hgt / FLOAT_Y);   // cuánto está en el aire: la sombra se desplaza según la luz
+  blob.scale.set(bw, bh, 1); blob.position.set(holder.position.x + 0.5 * fl, 0.006, holder.position.z + 0.4 * fl);
+  const flat = Math.max(0, UPV.clone().applyQuaternion(holder.quaternion).y);
+  // Sombra real (nítida) solo cuando el libro está cerca de la mesa; en el aire la sustituye una sombra suave y redonda
+  blob.material.opacity = (0.4 + 0.25 * (1 - Math.min(1, hgt / FLOAT_Y))) * Math.max(flat, 0.35) * (1 - 0.65 * open);
+  // contacto: sigue el ancho real del libro (cerrado = una tapa, abierto = dos) y se desvanece al despegarse de la mesa
+  contact.scale.set(COVER_W * (1 + open) + 0.6, BH + 0.6, 1); contact.position.set(holder.position.x, 0.007, holder.position.z);
+  contact.material.opacity = 0.55 * flat * Math.max(0, 1 - hgt / 0.7);
+
+  shake *= Math.pow(0.0005, dt);
+  applyCamera(shake * Math.sin(now * 0.09));
+
+  if (state === 'reading') announce();
+  renderer.render(scene, camera);
+  if (++frames === 3) $('loading').classList.add('done');
+}
+setState('intro');
+requestAnimationFrame(frameLoop);
+</script>
+</body>
+</html>
