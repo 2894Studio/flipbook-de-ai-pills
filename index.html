@@ -725,7 +725,7 @@ scene.add(lamp, lamp.target);
 const rim = new THREE.DirectionalLight(0xb4c8f0, 0.6); rim.position.set(5, 4, -5); scene.add(rim);
 
 // Mesa: foto cenital. Se gira 90° en vertical para aprovechar la pantalla del teléfono.
-const IMG_W = 16; let IMG_H = 9;
+const IMG_W = 10.5; let IMG_H = 9;
 const tableRoot = new THREE.Group(); scene.add(tableRoot);
 const tableMat = new THREE.MeshBasicMaterial({ color: 0x1a2028, toneMapped: false });   // la foto se muestra tal cual: sin luz ni mapeo de tonos
 const tablePlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), tableMat);
@@ -734,7 +734,7 @@ tablePlane.rotation.x = -Math.PI / 2; tablePlane.scale.set(IMG_W, IMG_H, 1); tab
 // Bordes oscuros de la mesa (sobre la mesa y por debajo del libro: las hojas no se oscurecen)
 const vigCanvas = document.createElement('canvas'); vigCanvas.width = vigCanvas.height = 256;
 { const g = vigCanvas.getContext('2d'); const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  r.addColorStop(0, 'rgba(2,5,9,0)'); r.addColorStop(0.62, 'rgba(2,5,9,0)'); r.addColorStop(1, 'rgba(2,5,9,0.42)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); }
+  r.addColorStop(0, 'rgba(2,5,9,0)'); r.addColorStop(0.62, 'rgba(2,5,9,0)'); r.addColorStop(1, 'rgba(2,5,9,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); }
 const tableVignette = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
   new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(vigCanvas), transparent: true, depthWrite: false, toneMapped: false }));
 tableVignette.rotation.x = -Math.PI / 2; tableVignette.position.y = 0.004; tableVignette.scale.set(IMG_W, IMG_H, 1); tableRoot.add(tableVignette);
@@ -868,7 +868,7 @@ new THREE.TextureLoader().load('table.jpg', (t) => {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   IMG_H = IMG_W * (t.image.height / t.image.width);
   tablePlane.scale.set(IMG_W, IMG_H, 1); tableVignette.scale.set(IMG_W, IMG_H, 1);
-  tableMat.map = t; tableMat.color.set(0xf2f4f7); tableMat.needsUpdate = true; layout();
+  tableMat.map = t; tableMat.color.set(0xffffff); tableMat.needsUpdate = true; layout();
 });
 
 /* ------------------------------------------------------------------ cámara, zoom y encuadre */
