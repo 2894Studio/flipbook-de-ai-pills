@@ -1,0 +1,10 @@
+{
+  "title": "Flipbook de AI PILLS",
+  "content": "content/guia.md",
+  "assets": {
+    "cover": "assets/cover.webp",
+    "back": "assets/back.webp",
+    "spine": "assets/spine.webp",
+    "table": "assets/table.jpg"
+  }
+}

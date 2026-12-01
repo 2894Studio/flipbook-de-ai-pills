@@ -34,6 +34,7 @@
     text-decoration: underline; text-underline-offset: 5px; text-decoration-color: rgba(231,236,243,.3);
     text-shadow: 0 1px 6px rgba(0,0,0,.8); transition: color .2s ease;
   }
+  .textlink.snd { right: auto; left: max(14px, env(safe-area-inset-left, 0px)); }
   .textlink:hover { color: rgba(255,255,255,.95); }
   .textlink:focus-visible { outline: 2px solid #e8c777; outline-offset: 2px; color: #fff; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -87,6 +88,7 @@
 <div id="app">
   <canvas id="gl" tabindex="0" aria-label="Libro en 3D sobre una mesa. Arrástralo para girarlo y púlsalo para abrirlo. Con el libro abierto: toca la esquina inferior de una página o usa las flechas del teclado para pasar página, rueda o pellizca para acercar y toca fuera del libro para cerrarlo."></canvas>
   <button id="btnText" class="textlink" type="button">Solo texto</button>
+  <button id="btnSnd" class="textlink snd" type="button" aria-pressed="true">Sonido: sí</button>
   <div id="sr" class="sr" aria-live="polite"></div>
   <div id="loading">Preparando el libro…</div>
 
@@ -118,145 +120,70 @@ import {
 } from '@objectifthunes/three-book';
 
 /* ------------------------------------------------------------------ contenido */
-// Guía «Crear con IA», transcrita de la guía en Markdown y repartida en páginas con un único tamaño de letra.
-// Bloques: h1 h2 h3 · p · by (cursiva) · lead (negrita) · ol / ul (items) · note (a mano, bolígrafo) · img · back (solo en «Solo texto»)
-// Marcas en línea: **negrita**  *cursiva*  `código`  [texto](enlace)
-const IL_CAPSULA = { src: 'ill-capsula.jpg', alt: 'Dibujo a lápiz de una cápsula desmontada en sus piezas, con anotaciones a mano.' };
-const IL_VOCAB = { src: 'ill-vocab.jpg', alt: 'Dibujo a mano de estructuras moleculares con las palabras Markdown, API y PR.' };
-const IL_DIAG = { src: 'ill-diagrama.jpg', alt: 'Diagrama a mano de la estructura de un prompt: rol, entorno, tono, objetivo, límites y secuencia.' };
-const IL_ROSTRO = { src: 'ill-rostro.jpg', alt: 'Dibujo a lápiz de un rostro con los ojos cerrados y líneas guía de proporción.' };
-const IL_RAMAS = { src: 'ill-ramas.jpg', alt: 'Diagrama a mano de ramas de un proyecto: main, dev, feature, bugfix, release y hotfix con sus fusiones.' };
+// Todo lo editable vive fuera de este archivo:
+//   book.config.json  → título y rutas de portada, contraportada, lomo y mesa
+//   content/*.md      → el texto del libro, en Markdown (las páginas se separan con una línea ---)
+// Guía de sintaxis en el README. Marcas en línea: **negrita**  *cursiva*  `código`  [texto](enlace)
+let CONFIG, PAGES;
+try {
+  CONFIG = await (await fetch('book.config.json', { cache: 'no-cache' })).json();
+  const r = await fetch(CONFIG.content, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(CONFIG.content + ' (' + r.status + ')');
+  PAGES = parseBook(await r.text());
+} catch (e) {
+  document.getElementById('loading').textContent = 'No se pudo leer book.config.json o el contenido en Markdown. Si abres el archivo con doble clic, no funciona: usa un servidor local (mira el README).';
+  throw e;
+}
+document.title = CONFIG.title || 'Libro';
+document.getElementById('rTitle').textContent = (CONFIG.title || 'Libro') + ' · solo texto';
 
-const PAGES = [
-  // 1 · la píldora, sola en su página
-  { solo: true, blocks: [{ t: 'img', ...IL_CAPSULA, crop: [540, 960], fit: 'page' }] },
-  // 2 · portada interior e índice
-  { blocks: [
-    { t: 'h1', text: 'Crear con IA', id: 'indice' },
-    { t: 'h2', text: 'Mi guía práctica: conceptos, estrategia y herramientas' },
-    { t: 'by', text: 'por Sam London & 2894_' },
-    { t: 'p', text: 'En esta guía te comparto mis conocimientos y cómo yo utilizo varias herramientas para crear con IA. Nada de aquí es regla: es mi forma de trabajar hoy, contada tal cual.' },
-    { t: 'lead', text: 'Qué encontrarás' },
-    { t: 'ol', items: [
-      { text: '**[Vocabulario](#parte-1)**: [Markdown](#markdown) · [Prompt de sistema](#prompt-de-sistema) · [Skill](#skill) · [MCP](#mcp) · [Ventana de contexto](#ventana-de-contexto) · [Tokens](#tokens) · [API Key](#api-key) · [Repositorio](#repositorio) · [Pull Request](#pull-request) · [Despliegue](#despliegue)' },
-      { text: '**[Mi estrategia](#parte-2)**: de [brief](#paso-1) a [despliegue](#paso-8), en 8 pasos.' },
-      { text: '**[Caja de herramientas](#parte-3)**: [inspiración](#inspiracion), [componentes](#componentes) y [skills](#skills-herramientas).' },
-      { text: '**[Creaciones y cierre](#parte-4)**.' },
-    ] },
-    { t: 'note', low: true, text: 'Versión 1. En tres meses seguramente ya no será igual.' },
-  ] },
-  // 3 · vocabulario (1)
-  { blocks: [
-    { t: 'h2', text: 'Parte 1 · Vocabulario', id: 'parte-1' },
-    { t: 'p', text: 'Los conceptos que me tocó comprender para mejorar mis creaciones.' },
-    { t: 'p', id: 'markdown', text: '**Markdown (.md).** Un archivo de texto plano con formato simple; es el idioma favorito de la IA para leer tus instrucciones. Con unas pocas marcas (`#` para un título, `-` para una lista) le das estructura sin ruido. Aquí escribo mis briefs, planes y listas de ajustes, y hasta las [skills](#skill) son archivos .md. Figma también permite exportar tus diseños como .md.' },
-    { t: 'img', ...IL_DIAG, crop: [440, 1000], fit: 'rest' },
-  ] },
-  // 4 · vocabulario (2)
-  { blocks: [
-    { t: 'p', id: 'prompt-de-sistema', text: '**Prompt de sistema.** El prompt que es fijo, el que indica cómo se comporta una herramienta o un agente. Lo escribe quien crea la herramienta, pero tú puedes sumar el tuyo con instrucciones fijas de proyecto (en Claude Code, un archivo `CLAUDE.md`) y así no repites lo mismo en cada mensaje.' },
-    { t: 'p', id: 'skill', text: '**Skill.** Un "manual de buenas prácticas" que le inyectas a la IA para que adopte un criterio específico. Le da superpoderes en áreas varias: ¿hacer objetos en 3D, webs profesionales, saber de contabilidad? Para eso y más hay skills. Por dentro suelen ser un .md: ábrelo y léelo antes de instalarlo. Las que uso están en la [Caja de herramientas](#skills-herramientas).' },
-    { t: 'p', id: 'mcp', text: '**MCP (Model Context Protocol).** El "enchufe universal" que permite a tu IA conectarse directamente con otras herramientas, como leer tus archivos de Figma o crear en Canva. Cada conexión da permisos, así que conecta solo lo que necesitas.' },
-  ] },
-  // 5 · vocabulario (3) con la ilustración grande
-  { blocks: [
-    { t: 'p', id: 'ventana-de-contexto', text: '**Ventana de contexto (Context window).** Si la IA se carga de mucho contenido empezará a olvidar. Es su memoria de trabajo: conversación, archivos, instrucciones y skills, medida en [tokens](#tokens). Las herramientas tienen un indicador de qué tan cargada está: míralo y, si toca empezar un chat nuevo, deja lo importante escrito en un .md.' },
-    { t: 'img', ...IL_VOCAB, crop: [150, 1700] },
-    { t: 'back', text: '↑ [Índice](#indice)' },
-  ] },
-  // 6 · vocabulario (4)
-  { blocks: [
-    { t: 'p', id: 'tokens', text: '**Tokens.** La unidad mínima de texto y datos que procesa la IA. Es la divisa con la que se calculan tus créditos; cuantas más palabras o imágenes le mandes de golpe, más tokens gastas. Por eso mejor escribir en inglés, que suele necesitar menos tokens que el español, y no montar PDFs en Claude: pásale el contenido en [markdown](#markdown).' },
-    { t: 'p', id: 'api-key', text: '**API Key.** Tu llave privada y secreta. La contraseña que le demuestra a la IA quién eres para darte acceso y cobrarte los créditos a ti. Ten mucho cuidado con esto: no la pegues en cualquier sitio, ni en chats, ni en capturas, ni en un repositorio público. Si sospechas que se filtró, revócala y crea otra.' },
-    { t: 'note', text: '¡¡Esto no se comparte!!' },
-  ] },
-  // 7 · vocabulario (5)
-  { blocks: [
-    { t: 'p', id: 'repositorio', text: '**Repositorio (GitHub).** La nube donde vive tu proyecto con un historial de versiones infinito (como un Ctrl+Z a prueba de desastres) y te permitirá mirar proyectos de una herramienta a otra. Por ejemplo, de Claude Code a Antigravity.' },
-    { t: 'p', id: 'pull-request', text: '**Pull Request (PR).** Proponer cambios para revisión antes de fusionarlos al proyecto principal. Una buena práctica ya incorporada: en muchas herramientas verás un botón tipo "View Pull Request". Es el momento de revisar con calma lo que hizo la IA.' },
-    { t: 'p', id: 'despliegue', text: '**Despliegue.** Lo que hace la IA cuando le decimos: "Exporta y que esté disponible en mi URL". Servicios como [Vercel](https://vercel.com) y [Netlify](https://www.netlify.com) se conectan a tu repositorio y publican cada cambio que aceptas.' },
-    { t: 'back', text: '↑ [Índice](#indice)' },
-  ] },
-  // 8 · estrategia (1)
-  { blocks: [
-    { t: 'h2', text: 'Parte 2 · Mi estrategia', id: 'parte-2' },
-    { t: 'p', text: 'Así suelo hacer mis prompts para iniciar un nuevo proyecto, sobre todo si es grande, como una web o una herramienta. Yo uso Claude Code al inicio de mi proceso.' },
-    { t: 'ol', items: [
-      { id: 'paso-1', text: '**Brief.** Empiezo por un brief, en [markdown](#markdown). Ahí pongo todo lo que investigué (referencias visuales y comerciales, moodboards, colores, tipografías) y empiezo a darle orden a las ideas antes de enviárselas a Claude. Si es una herramienta, exploro cómo me gustaría que funcionase y los pasos para llegar a la meta. Las [referencias](#inspiracion) salen de la Caja de herramientas.' },
-      { id: 'paso-2', text: '**Entorno y repositorio.** Creo el entorno y mi [repositorio](#repositorio) en GitHub, y conecto GitHub con la herramienta que voy a usar.' },
-      { id: 'paso-3', text: '**Modo plan.** Le doy el brief a la IA y, en modo plan, le pregunto cómo lo haría, qué necesitará y cómo se puede mejorar. Aquí incluyo las [skills](#skill), markdowns, conectores ([MCP](#mcp)) y [APIs](#api-key) que me ayuden a tener un mejor resultado. En este punto uso un **modelo de gran capacidad**.' },
-    ] },
-  ] },
-  // 9 · estrategia (2)
-  { blocks: [
-    { t: 'ol', start: 4, items: [
-      { id: 'paso-4', text: '**Elegir y ejecutar.** Con un plan que me guste y las formas de generarlo a la vista, escojo una y la ejecuto. Ya tengo mi primera versión.' },
-      { id: 'paso-5', text: '**Ajustes e interacciones.** Creo un documento con todos los ajustes que veo. Si me gusta el resultado y logra el objetivo, empiezo a incluir interacciones cool (hay ideas en [Componentes](#componentes)). Aquí uso un **modelo menos potente**.' },
-      { id: 'paso-6', text: '**Contenido y ramas.** Cargo contenido y ajusto textos. Si hago cambios grandes, no trabajo sobre la versión original que me gusta: imagino ramas que luego se suman al proyecto o se descartan, y reviso con un [Pull Request](#pull-request).' },
-    ] },
-  ] },
-  // 10 · estrategia (3) con el diagrama de ramas grande
-  { blocks: [
-    { t: 'ol', start: 7, items: [
-      { id: 'paso-7', text: '**Revisión.** Reviso con skills que sea usable, accesible y responsive (por ejemplo, [Accessibility Compliance](#accessibility-compliance)). Y no dejo de echarle un buen vistazo humano.' },
-      { id: 'paso-8', text: '**Despliegue.** Lo subo con herramientas para [desplegar](#despliegue) de manera gratuita, como Vercel y Netlify.' },
-    ] },
-    { t: 'img', ...IL_RAMAS, crop: [60, 1880] },
-    { t: 'back', text: '↑ [Índice](#indice)' },
-  ] },
-  // 11 · caja de herramientas (1)
-  { blocks: [
-    { t: 'h2', text: 'Parte 3 · Caja de herramientas', id: 'parte-3' },
-    { t: 'h3', text: 'Inspiración y referencias', id: 'inspiracion' },
-    { t: 'ul', items: [
-      { text: '**[Godly](https://godly.design/)**: galería curada de inspiración en diseño web, apps y UI.' },
-      { text: '**[Footer.design](https://footer.design)**: galería de pies de página, filtrable por tipo y estilo.' },
-      { text: '**[CTA Gallery](https://cta.gallery)**: llamadas a la acción de sitios reales.' },
-      { text: '**[Refero Styles](https://styles.refero.design)**: estilos de diseño documentados en .md, listos para darle a una IA.' },
-      { text: '**[Mobbin](https://mobbin.com)**: pantallas y flujos reales de apps.' },
-      { text: '**[21st.dev](https://21st.dev)**: componentes de interfaz listos para instalar y adaptar.' },
-    ] },
-    { t: 'h3', text: 'Componentes, markdowns e interacciones', id: 'componentes' },
-    { t: 'ul', items: [
-      { text: '**[React Bits](https://reactbits.dev)**: más de cien componentes animados en React (texto, fondos, interfaz).' },
-      { text: '**[Originkit](https://originkit.dev)**: componentes animados para Framer, React y para tu IA mediante [MCP](#mcp).' },
-      { text: '**[Design Systems One](https://designsystems.one)**: referencia de design systems, con herramientas gratuitas y recursos para generar un `design.md`.' },
-    ] },
-  ] },
-  // 12 · caja de herramientas (2): skills
-  { blocks: [
-    { t: 'h3', text: 'Skills', id: 'skills-herramientas' },
-    { t: 'ul', items: [
-      { id: 'impeccable', text: '**[Impeccable](https://impeccable.style)**: le da a la IA un vocabulario de diseño, con comandos como `/impeccable audit` y `/impeccable polish`. Nació a partir de [Frontend design](#frontend-design).' },
-      { id: 'taste', text: '**[Taste](https://tasteskill.dev)**: evita las páginas genéricas con referencias de diseño y reglas de composición, y revisa el sitio terminado en escritorio y móvil.' },
-      { id: 'deep-research', text: '**Deep research**: investigación a fondo, con varias búsquedas y un informe final. La uso para el [brief](#paso-1).' },
-      { id: 'frontend-design', text: '**[Frontend design](https://github.com/anthropics/skills/tree/main/skills/frontend-design)**: la skill de diseño frontend de Anthropic, para interfaces con intención y no genéricas.' },
-      { id: 'accessibility-compliance', text: '**[Accessibility Compliance](https://github.com/wshobson/agents)**: accesibilidad según WCAG 2.2, con patrones ARIA y lectores de pantalla. Va en la [revisión](#paso-7).' },
-    ] },
-    { t: 'back', text: '↑ [Índice](#indice)' },
-  ] },
-  // 13 · creaciones
-  { blocks: [
-    { t: 'h2', text: 'Parte 4 · Creaciones y cierre', id: 'parte-4' },
-    { t: 'h3', text: 'Creaciones de 2894_' },
-    { t: 'ul', items: [
-      { text: '**[2894.studio](https://www.2894.studio/)**: página de nuestro estudio de IA y diseño.' },
-      { text: '**[Laboratorio de creatividad](https://breaktheblock.org)** (Break the Block): un recorrido interactivo de técnicas para generar ideas, basado en las cuatro fases del pensamiento creativo de Graham Wallas. Tiras un dado, repasas los fundamentos y recibes retos prácticos.' },
-      { text: '**[2894 Playground](https://2894playground.click)**: sitio de micro interacciones chulas.' },
-    ] },
-    { t: 'note', text: 'Todo esto lo creamos con un proceso similar al que planteé anteriormente.' },
-  ] },
-  // 14 · una última cosa, sola en su página
-  { blocks: [
-    { t: 'h2', text: 'Una última cosa' },
-    { t: 'p', text: 'Espero que te sea de mucha ayuda. Te recuerdo que nada de esto es regla: cada quien crea su proceso y lo adapta. Yo aprendo cosas todos los días y estoy seguro de que en tres meses mi proceso será distinto.' },
-    { t: 'p', text: 'Esto es solo una guía.' },
-    { t: 'back', text: '↑ [Volver al índice](#indice)' },
-  ] },
-  // 15 · rostro, solo y centrado
-  { solo: true, blocks: [{ t: 'img', ...IL_ROSTRO, crop: [380, 620], fit: 'center' }] },
-];
-const NPAGES = PAGES.length;            // 15 páginas
+/* Markdown del libro → páginas. Páginas separadas por «---». Bloques separados por una línea en blanco:
+   # h1 · ## h2 · ### h3 (con {#ancla} al final) · párrafo · *cursiva sola* · **negrita sola** · - lista · 1. lista numerada
+   > nota a mano · >> nota a mano abajo de la página · ^ enlace «volver» (solo en «Solo texto»)
+   ![descripción](ruta){fit=page|center|rest} · {solo} sola en la línea: página sin número */
+function parseBook(md) {
+  return ('\n' + md.replace(/\r\n?/g, '\n') + '\n').split(/\n[ \t]*-{3,}[ \t]*\n/).map((p) => p.trim()).filter(Boolean).map(parsePage);
+}
+function parsePage(src) {
+  const page = { blocks: [] };
+  const takeId = (t) => { const m = t.match(/\s*\{#([\w-]+)\}\s*$/); return m ? [t.slice(0, m.index), m[1]] : [t, undefined]; };
+  src.split(/\n[ \t]*\n/).map((c) => c.trim()).filter(Boolean).forEach((c) => {
+    let m;
+    if (c === '{solo}') { page.solo = true; return; }
+    if ((m = c.match(/^(#{1,3})\s+([\s\S]*)$/))) {
+      const [text, id] = takeId(m[2].replace(/\s*\n\s*/g, ' ').trim());
+      page.blocks.push({ t: ['h1', 'h2', 'h3'][m[1].length - 1], text, ...(id ? { id } : {}) }); return;
+    }
+    if ((m = c.match(/^!\[([^\]]*)\]\(([^)]+)\)(?:\{([^}]*)\})?$/))) {
+      const b = { t: 'img', src: m[2].trim(), alt: m[1] };
+      (m[3] || '').split(/[\s,]+/).forEach((kv) => { const [k, v] = kv.split('='); if (k === 'fit' && v) b.fit = v; });
+      page.blocks.push(b); return;
+    }
+    if (/^(\d+\.|[-*])\s/.test(c)) {
+      const ordered = /^\d+\./.test(c), items = [];
+      c.split('\n').forEach((ln) => {
+        const mm = ln.match(/^(?:\d+\.|[-*])\s+([\s\S]*)$/);
+        if (mm) { const [text, id] = takeId(mm[1].trim()); items.push({ text, ...(id ? { id } : {}) }); }
+        else if (items.length) { const it = items[items.length - 1]; const [text, id] = takeId((it.text + ' ' + ln.trim()).trim()); it.text = text; if (id) it.id = id; }
+      });
+      const b = { t: ordered ? 'ol' : 'ul', items };
+      if (ordered) { const st = parseInt(c, 10); if (st > 1) b.start = st; }
+      page.blocks.push(b); return;
+    }
+    const one = c.replace(/\s*\n\s*/g, ' ');
+    if (/^>/.test(c)) {
+      const low = /^>>/.test(c);
+      page.blocks.push({ t: 'note', ...(low ? { low: true } : {}), text: c.split('\n').map((l) => l.replace(/^>>?\s?/, '')).join(' ').trim() }); return;
+    }
+    if (/^\^\s/.test(c)) { page.blocks.push({ t: 'back', text: one.replace(/^\^\s+/, '') }); return; }
+    if ((m = one.match(/^\*\*([^*]+)\*\*$/))) { page.blocks.push({ t: 'lead', text: m[1] }); return; }
+    if ((m = one.match(/^\*([^*]+)\*$/))) { page.blocks.push({ t: 'by', text: m[1] }); return; }
+    const [text, id] = takeId(one);
+    page.blocks.push({ t: 'p', text, ...(id ? { id } : {}) });
+  });
+  return page;
+}
+const NPAGES = PAGES.length;
 let PAPERS = 6, LAST_SPREAD = 4, CLOSED_BACK = 5;   // se recalculan con el libro construido
 // Doble página sp (0..): a la izquierda la página 2·sp y a la derecha la 2·sp+1 (0 = guarda o cara en blanco)
 function pagesOfSpread(sp) {
@@ -529,6 +456,7 @@ const LINKS = {};                                 // zonas pulsables de cada pá
 const PAGE_END = {};                              // dónde acaba el contenido de cada página (para comprobar que cabe)
 
 function loadImg(url) {
+  if (!url) return Promise.resolve(null);
   return new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
 }
 function imgTexture(img) {
@@ -541,6 +469,25 @@ function spineFromImage(img, ratio) {
   const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cw, ih);
   if (cw <= iw) g.drawImage(img, (iw - cw) / 2, 0, cw, ih, 0, 0, cw, ih); else g.drawImage(img, (cw - iw) / 2, 0);
   return toTexture(c);
+}
+
+/* Recorte automático de las ilustraciones: se quitan los márgenes en blanco a los lados, así no hace falta preparar cada imagen */
+const CROPS = new WeakMap();
+function cropOf(im) {
+  if (CROPS.has(im)) return CROPS.get(im);
+  let res = [0, im.width];
+  try {
+    const k = Math.min(1, 700 / im.width), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data, lum = new Uint8Array(w * h), hist = new Uint32Array(256);
+    for (let i = 0; i < w * h; i++) { const v = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) | 0; lum[i] = v; hist[v]++; }
+    let acc = 0, bg = 255; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= w * h * 0.5) { bg = v; break; } }   // el papel es lo más habitual: su brillo es la mediana
+    const thr = bg - 60; let x0 = -1, x1 = -1;
+    for (let x = 0; x < w; x++) { let n = 0; for (let y = 0; y < h; y++) if (lum[y * w + x] < thr) n++; if (n >= 3) { if (x0 < 0) x0 = x; x1 = x; } }
+    if (x0 >= 0 && x1 - x0 > w * 0.1) { const pad = w * 0.03; const a = Math.max(0, x0 - pad) / k, bb = Math.min(w, x1 + pad) / k; res = [Math.floor(a), Math.ceil(bb - a)]; }
+  } catch (e) { /* si no se pueden leer los píxeles, se usa la imagen completa */ }
+  CROPS.set(im, res); return res;
 }
 
 function paperBase(g, w, h, leftSide) {
@@ -654,12 +601,13 @@ function renderPage(g, pg, pageNo, draw) {
     else if (b.t === 'img') {
       const im = IMGS[b.src];
       if (!im) return;
-      const [sx, sw] = b.crop || [0, im.width];
+      const [sx, sw] = cropOf(im);
       if (b.fit === 'center') {                                  // sola, centrada y de tamaño moderado
         const dw = Math.min(LW * 0.62, sw), k = dw / sw, dh = im.height * k;
         if (draw) { g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(im, sx, 0, sw, im.height, (LW - dw) / 2, (LH - dh) / 2 - 20, dw, dh); g.restore(); }
         y = LH - 150;
       } else if (b.fit === 'rest') {                             // al final de la página: ocupa el hueco que queda
+        if (LH - 120 - y - gap < 120) { y = LH + 200; return; }  // no hay hueco: se marca la página como desbordada
         const avail = LH - 120 - y - gap, k = Math.min((LW - 2 * M_L) / sw, avail / im.height), dw = sw * k, dh = im.height * k;
         if (draw) { g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(im, sx, 0, sw, im.height, (LW - dw) / 2, y + (avail - dh) / 2 + gap / 2, dw, dh); g.restore(); }
         y += avail + gap;
@@ -700,7 +648,7 @@ try {
   throw e;
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 
 const FOV = 36, TILT = 0.16, TAN = Math.tan((FOV * Math.PI) / 360);
@@ -763,9 +711,9 @@ await Promise.race([
 ]).catch(() => {});
 
 // Artes reales (portada, contraportada, lomo) e ilustraciones. Si alguno no carga, se usan respaldos dibujados.
-const [imgFront, imgBack, imgSpine, ...ills] = await Promise.all(
-  ['cover.webp', 'back.webp', 'spine.webp', 'ill-capsula.jpg', 'ill-vocab.jpg', 'ill-ramas.jpg', 'ill-diagrama.jpg', 'ill-rostro.jpg'].map(loadImg));
-IMGS['ill-capsula.jpg'] = ills[0]; IMGS['ill-vocab.jpg'] = ills[1]; IMGS['ill-ramas.jpg'] = ills[2]; IMGS['ill-diagrama.jpg'] = ills[3]; IMGS['ill-rostro.jpg'] = ills[4];
+const ASSETS = CONFIG.assets || {};
+const [imgFront, imgBack, imgSpine] = await Promise.all([ASSETS.cover, ASSETS.back, ASSETS.spine].map(loadImg));
+await Promise.all([...new Set(PAGES.flatMap((pg) => pg.blocks.filter((b) => b.t === 'img').map((b) => b.src)))].map(async (u) => { IMGS[u] = await loadImg(u); }));
 const frontTex = imgFront ? imgTexture(imgFront) : frontCover();
 const backTex = imgBack ? imgTexture(imgBack) : backCover();
 
@@ -838,6 +786,20 @@ function measureSpine() {
   });
   return res;
 }
+
+// Aviso si algo de una página no cabe (se corta por abajo): en la consola siempre, y en pantalla con #check en la dirección
+{
+  const over = [];
+  for (let n = 1; n <= NPAGES; n++) if (!PAGES[n - 1].solo && PAGE_END[n] > LIMIT + 6) over.push(n);
+  if (over.length) {
+    console.warn('Estas páginas no caben y se cortan por abajo: ' + over.join(', ') + '. Divídelas con una línea --- en el Markdown.');
+    if (location.hash === '#check') {
+      const d = document.createElement('div'); d.setAttribute('role', 'alert');
+      d.style.cssText = 'position:absolute;left:12px;right:12px;top:12px;z-index:60;padding:12px 14px;border-radius:10px;background:#3a1d1d;color:#fff;font:600 17px/1.3 system-ui';
+      d.textContent = 'Páginas que no caben: ' + over.join(', ') + '. Divide el texto con una línea --- en el Markdown.'; $('app').appendChild(d);
+    }
+  }
+}
 const SPINE = measureSpine();
 const spineRatio = SPINE && isFinite(SPINE.ratio) ? clamp(SPINE.ratio, 0.03, 0.2) : THICK / BH;
 const spineFinal = imgSpine ? spineFromImage(imgSpine, spineRatio) : spineTex(spineRatio);
@@ -849,6 +811,34 @@ book.position.set(-closedCx, 0, -zc);
 
 // Acabado mate: la librería usa MeshStandardMaterial, así que se afina rugosidad y relieve de la tela
 const bump = clothBump();
+
+/* Cantos de las hojas: el libro lleva pocas hojas de verdad, así que se dibujan en el canto las capas de papel como líneas finas.
+   Se calculan en el espacio del libro (a lo alto del lomo) y solo donde la superficie mira de lado, no en las caras de la página. */
+const BOOK_INV = new THREE.Matrix4();
+function paperEdges(m) {
+  if (m.userData.edges) return; m.userData.edges = true;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uBookInv = { value: BOOK_INV };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform mat4 uBookInv; varying vec3 vWp; varying vec3 vWn;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        vec3 lp = (uBookInv * vec4(vWp, 1.0)).xyz; vec3 ln = normalize(mat3(uBookInv) * normalize(vWn));
+        float edge = smoothstep(0.82, 0.97, 1.0 - abs(ln.y));
+        float f = lp.y / 0.024; float fw = fwidth(f);
+        float aa = 1.0 - smoothstep(0.35, 0.9, fw);
+        float cell = floor(f), h = fract(sin(cell * 12.9898 + 4.1) * 43758.5453);
+        float groove = smoothstep(0.15, 1.0, abs(fract(f) - 0.5) * 2.0); groove *= groove;
+        float tone = 0.2 * groove + 0.05 * h;
+        diffuseColor.rgb *= 1.0 - edge * aa * tone;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.985, 0.965, 0.92), edge * 0.7);
+      }`);
+  };
+  m.needsUpdate = true;
+}
 function tuneMaterials() {
   book.traverse((o) => {
     if (!o.isMesh) return;
@@ -859,12 +849,13 @@ function tuneMaterials() {
       m.roughness = cloth ? 0.76 : 1;               // cubierta mate (soft-touch) con un brillo ancho y suave; papel sin brillo
       m.envMapIntensity = cloth ? 0.35 : 0.12;      // el papel no brilla: sin reflejo de la lámpara ni del entorno
       if (cloth) { m.bumpMap = bump; m.bumpScale = 0.45; m.needsUpdate = true; }
+      else if (o.geometry.groups.length === 3) paperEdges(m);     // hojas sueltas: canto con capas de papel
     });
   });
 }
 tuneMaterials();
 
-new THREE.TextureLoader().load('table.jpg', (t) => {
+new THREE.TextureLoader().load((CONFIG.assets && CONFIG.assets.table) || 'assets/table.jpg', (t) => {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   IMG_H = IMG_W * (t.image.height / t.image.width);
   tablePlane.scale.set(IMG_W, IMG_H, 1); tableVignette.scale.set(IMG_W, IMG_H, 1);
@@ -996,6 +987,67 @@ function announce() {
   if (txt !== lastAnnounce) { $('sr').textContent = txt; lastAnnounce = txt; }
 }
 
+/* ------------------------------------------------------------------ sonido (sintetizado con Web Audio: sin archivos de audio) */
+const sfx = (() => {
+  let ac = null, out = null, noise = null, on = store.get('cb.snd', '1') !== '0';
+  function ensure() {
+    if (!ac) {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext; ac = new AC();
+        const comp = ac.createDynamicsCompressor(); out = ac.createGain(); out.gain.value = 0.85; out.connect(comp); comp.connect(ac.destination);
+        noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+        const d = noise.getChannelData(0); let b0 = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b0 = 0.97 * b0 + 0.03 * w; d[i] = (w * 0.6 + b0 * 6) * 0.5; }   // ruido suave, algo rosa
+      } catch (e) { ac = null; }
+    }
+    if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+    return ac;
+  }
+  const env = (g, t0, a, peak, dec) => { g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + dec); };
+  function burst(t0, { type = 'bandpass', f0, f1, q = 0.8, a = 0.01, peak = 0.2, dec = 0.15, off = Math.random() * 1.5 }) {
+    const src = ac.createBufferSource(); src.buffer = noise;
+    const flt = ac.createBiquadFilter(); flt.type = type; flt.Q.value = q; flt.frequency.setValueAtTime(f0, t0); flt.frequency.exponentialRampToValueAtTime(f1, t0 + a + dec);
+    const g = ac.createGain(); env(g, t0, a, peak, dec); src.connect(flt); flt.connect(g); g.connect(out); src.start(t0, off, a + dec + 0.05);
+  }
+  function tone(t0, f0, f1, peak, dec) {
+    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dec);
+    const g = ac.createGain(); env(g, t0, 0.004, peak, dec); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + dec + 0.05);
+  }
+  const play = (fn) => { if (!on || !ensure()) return; try { fn(ac.currentTime + 0.005); } catch (e) { /* sin audio */ } };
+  return {
+    get on() { return on; },
+    set(v) { on = !!v; store.set('cb.snd', on ? '1' : '0'); if (on) ensure(); },
+    unlock() { if (on) ensure(); },
+    thud(v = 1) { play((t) => {                                   // golpe del libro contra la mesa: cuerpo grave + toque seco
+      tone(t, 130, 46, 0.7 * v, 0.34); burst(t, { type: 'lowpass', f0: 700, f1: 160, q: 0.5, a: 0.003, peak: 0.45 * v, dec: 0.16 });
+      burst(t, { type: 'bandpass', f0: 1400, f1: 500, q: 1.1, a: 0.002, peak: 0.16 * v, dec: 0.05 }); }); },
+    swish(v = 1) { play((t) => {                                  // hoja que se levanta y cruza: aire filtrado que sube y baja
+      burst(t, { f0: 900, f1: 3400, q: 0.7, a: 0.1, peak: 0.2 * v, dec: 0.26 }); burst(t, { type: 'lowpass', f0: 900, f1: 500, q: 0.4, a: 0.12, peak: 0.07 * v, dec: 0.25 }); }); },
+    flap(v = 1) { play((t) => {                                   // la hoja cae sobre la otra
+      burst(t, { type: 'highpass', f0: 2200, f1: 1500, q: 0.6, a: 0.002, peak: 0.16 * v, dec: 0.07 }); burst(t, { type: 'lowpass', f0: 600, f1: 250, q: 0.5, a: 0.003, peak: 0.12 * v, dec: 0.1 }); }); },
+    cover(v = 1) { play((t) => {                                  // tapa dura al abrirse: roce grave y un crujido breve
+      burst(t, { f0: 380, f1: 900, q: 1.2, a: 0.16, peak: 0.16 * v, dec: 0.3 }); burst(t + 0.18, { type: 'bandpass', f0: 1800, f1: 900, q: 2, a: 0.01, peak: 0.07 * v, dec: 0.12 }); tone(t + 0.3, 90, 55, 0.18 * v, 0.2); }); },
+  };
+})();
+window.addEventListener('pointerdown', () => sfx.unlock(), { once: true, passive: true });
+window.addEventListener('keydown', () => sfx.unlock(), { once: true });
+let sndBusy = false, sndIdx = null, sndAt = 0;
+function soundWatch(now) {                                        // oye lo que hace el libro: empezar a pasar una hoja y que caiga
+  if (state === 'loading') return;
+  const busy = !!(book.isAutoTurning || book.isTurning), idx = Math.round(book.openProgress * PAPERS);
+  if (busy && !sndBusy && now - sndAt > 160) { (state === 'opening' && idx === 0) ? sfx.cover() : sfx.swish(0.9 + Math.random() * 0.2); sndAt = now; }
+  if (sndIdx !== null && idx !== sndIdx && state !== 'loading') {
+    if (idx === 0 || idx === PAPERS) sfx.thud(0.45); else sfx.flap(0.8 + Math.random() * 0.3);
+  }
+  sndBusy = busy; sndIdx = idx;
+}
+
+
+const btnSnd = $('btnSnd');
+function paintSnd() { btnSnd.textContent = 'Sonido: ' + (sfx.on ? 'sí' : 'no'); btnSnd.setAttribute('aria-pressed', String(sfx.on)); }
+btnSnd.addEventListener('click', (e) => { e.stopPropagation(); sfx.set(!sfx.on); paintSnd(); if (sfx.on) sfx.flap(); });
+btnSnd.addEventListener('pointerdown', (e) => e.stopPropagation());
+paintSnd();
+
 /* ------------------------------------------------------------------ secuencia: caer, abrir, leer, cerrar */
 function fallCurve(t, y0) {
   if (t < 0.62) { const u = t / 0.62; return y0 * (1 - u * u); }
@@ -1006,12 +1058,14 @@ function fallCurve(t, y0) {
 async function dropBook() {
   if (state !== 'intro') return;
   setState('falling'); swayAmp = 0; vel.set(0, 0);
-  const q0 = holder.quaternion.clone(), y0 = holder.position.y; let hit = false;
+  const q0 = holder.quaternion.clone(), y0 = holder.position.y; let hit = false, b1 = false, b2 = false;
   resetView(500);
   await tween(1500, (t) => {
     holder.quaternion.slerpQuaternions(q0, FLAT, easeOut(clamp(t / 0.55, 0, 1)));
     holder.position.y = fallCurve(t, y0);
-    if (!hit && t >= 0.62) { hit = true; shake = REDUCED ? 0 : 0.09; }
+    if (!hit && t >= 0.62) { hit = true; shake = REDUCED ? 0 : 0.09; sfx.thud(1); }
+    if (!b1 && t >= 0.82) { b1 = true; sfx.thud(0.32); }
+    if (!b2 && t >= 0.93) { b2 = true; sfx.thud(0.14); }
   });
   holder.position.y = 0; holder.quaternion.copy(FLAT);
   await sleep(260);
@@ -1256,7 +1310,8 @@ function frameLoop(now) {
     zoomAround(zoomAnchor.x, zoomAnchor.y, zoomAnchor.x, zoomAnchor.y, f);
   }
 
-  book.update(dt);
+  book.update(dt); soundWatch(now);
+  holder.updateMatrixWorld(true); BOOK_INV.copy(book.matrixWorld).invert();
   if (frames % 20 === 0) tuneMaterials();
 
   // la lámpara es fija; solo apunta al libro
@@ -1283,6 +1338,7 @@ function frameLoop(now) {
   if (++frames === 3) $('loading').classList.add('done');
 }
 setState('intro');
+if (location.hash === '#debug') window.__dbg = { book, PAGE_END, LIMIT, THREE };
 requestAnimationFrame(frameLoop);
 </script>
 </body>
