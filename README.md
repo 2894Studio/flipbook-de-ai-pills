@@ -103,8 +103,15 @@ Para editar sin instalar nada, puedes hacerlo directamente en GitHub (icono del 
 - **Pulsar el libro:** cae sobre la mesa, se abre y hace zoom.
 - **Pasar página:** pulsa la esquina inferior de la página, arrastra la hoja o usa las flechas del teclado.
 - **Volver al inicio:** pulsa fuera del libro.
-- **Sonido:** el golpe del libro y las hojas se generan en el navegador (no hay archivos de audio). El enlace «Sonido» de la esquina inferior izquierda lo activa o lo silencia.
+- **Sonido:** grabaciones reales (dominio público CC0, con créditos en `assets/sonidos/CREDITS.md`), a volumen bajo y sutil: caída del libro, tapa al abrir y cerrar, y hojas que se pasan (hay tres variantes que se alternan). El enlace «Sonido» de la esquina inferior izquierda lo activa o lo silencia. Para cambiarlos, sustituye los MP3 de `assets/sonidos/` o apúntalos en `book.config.json` con `"sounds": { "drop": "…", "open": "…", "close": "…", "turn": ["…", "…"] }`. En móvil, además, vibra un instante al caer y al pasar hoja.
 - **Solo texto:** el enlace de la esquina inferior derecha abre el contenido como texto normal, con tamaño y fondo ajustables, para quien no pueda o no quiera usar el 3D.
+
+## En el móvil
+
+- **En vertical** se enfoca **una página a la vez**, a ancho completo y con letra legible. Se navega como en un lector de libros: toca el borde derecho de la pantalla para ir adelante (de la página izquierda a la derecha, y luego a la hoja siguiente) y el izquierdo para volver. También sirve la esquina inferior de la página, y el pellizco sigue acercando y alejando.
+- Una pista breve ("Toca el libro para abrirlo", "Toca el borde…") aparece una sola vez por dispositivo.
+- Los enlaces tienen una zona de toque más grande en pantallas táctiles.
+- En horizontal en un teléfono la página sigue siendo pequeña: ahí conviene el pellizco o «Solo texto».
 
 ## Cómo está hecho
 

@@ -37,6 +37,10 @@
   .textlink.snd { right: auto; left: max(14px, env(safe-area-inset-left, 0px)); }
   .textlink:hover { color: rgba(255,255,255,.95); }
   .textlink:focus-visible { outline: 2px solid #e8c777; outline-offset: 2px; color: #fff; }
+  #hint { position: absolute; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 40px);
+    padding: 10px 16px; border-radius: 999px; background: rgba(11,15,20,.62); color: rgba(235,240,247,.92); font: 600 19px/1.2 var(--sans); text-align: center;
+    opacity: 0; transition: opacity .5s ease; pointer-events: none; z-index: 5; }
+  #hint.on { opacity: 1; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   #loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--ink); color: var(--muted);
@@ -987,45 +991,54 @@ function announce() {
   if (txt !== lastAnnounce) { $('sr').textContent = txt; lastAnnounce = txt; }
 }
 
-/* ------------------------------------------------------------------ sonido (sintetizado con Web Audio: sin archivos de audio) */
+/* ------------------------------------------------------------------ sonido: grabaciones reales (CC0), bajas y sutiles */
+const SOUND_FILES = Object.assign({
+  drop: 'assets/sonidos/caida.mp3', open: 'assets/sonidos/tapa-abre.mp3', close: 'assets/sonidos/tapa-cierra.mp3',
+  turn: ['assets/sonidos/hoja-1.mp3', 'assets/sonidos/hoja-2.mp3', 'assets/sonidos/hoja-3.mp3'],
+}, CONFIG.sounds || {});
+const COARSE_INPUT = matchMedia('(pointer: coarse)').matches;
+const buzz = (ms) => { try { if (COARSE_INPUT && !REDUCED && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* sin vibración */ } };
 const sfx = (() => {
-  let ac = null, out = null, noise = null, on = store.get('cb.snd', '1') !== '0';
+  let ac = null, out = null, on = store.get('cb.snd', '1') !== '0';
+  const raw = {}, bufs = {};
+  const list = (v) => (Array.isArray(v) ? v : [v]).filter(Boolean);
+  // los archivos se descargan al cargar la página; se decodifican cuando el navegador permite audio (primer toque)
+  Object.entries(SOUND_FILES).forEach(([k, v]) => { raw[k] = list(v).map((u) => fetch(u).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)); });
+  function decodeAll() {
+    Object.keys(raw).forEach((k) => {
+      if (bufs[k]) return;
+      bufs[k] = raw[k].map((p) => p.then((ab) => (ab ? new Promise((res) => ac.decodeAudioData(ab.slice(0), res, () => res(null))) : null)));
+    });
+  }
   function ensure() {
     if (!ac) {
       try {
         const AC = window.AudioContext || window.webkitAudioContext; ac = new AC();
-        const comp = ac.createDynamicsCompressor(); out = ac.createGain(); out.gain.value = 0.85; out.connect(comp); comp.connect(ac.destination);
-        noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
-        const d = noise.getChannelData(0); let b0 = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b0 = 0.97 * b0 + 0.03 * w; d[i] = (w * 0.6 + b0 * 6) * 0.5; }   // ruido suave, algo rosa
+        const comp = ac.createDynamicsCompressor(); out = ac.createGain(); out.gain.value = 0.4;     // volumen general bajo: los sonidos acompañan, no mandan
+        out.connect(comp); comp.connect(ac.destination); decodeAll();
       } catch (e) { ac = null; }
     }
     if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
     return ac;
   }
-  const env = (g, t0, a, peak, dec) => { g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + dec); };
-  function burst(t0, { type = 'bandpass', f0, f1, q = 0.8, a = 0.01, peak = 0.2, dec = 0.15, off = Math.random() * 1.5 }) {
-    const src = ac.createBufferSource(); src.buffer = noise;
-    const flt = ac.createBiquadFilter(); flt.type = type; flt.Q.value = q; flt.frequency.setValueAtTime(f0, t0); flt.frequency.exponentialRampToValueAtTime(f1, t0 + a + dec);
-    const g = ac.createGain(); env(g, t0, a, peak, dec); src.connect(flt); flt.connect(g); g.connect(out); src.start(t0, off, a + dec + 0.05);
+  function play(kind, vol, rate = 1, delay = 0) {
+    if (!on || !ensure() || !bufs[kind] || !bufs[kind].length) return;
+    const p = bufs[kind][Math.floor(Math.random() * bufs[kind].length)];
+    p.then((buf) => {
+      if (!buf || !on) return;
+      const src = ac.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate * (0.97 + Math.random() * 0.06);
+      const g = ac.createGain(); g.gain.value = vol; src.connect(g); g.connect(out); src.start(ac.currentTime + delay);
+    }).catch(() => {});
   }
-  function tone(t0, f0, f1, peak, dec) {
-    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dec);
-    const g = ac.createGain(); env(g, t0, 0.004, peak, dec); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + dec + 0.05);
-  }
-  const play = (fn) => { if (!on || !ensure()) return; try { fn(ac.currentTime + 0.005); } catch (e) { /* sin audio */ } };
   return {
     get on() { return on; },
     set(v) { on = !!v; store.set('cb.snd', on ? '1' : '0'); if (on) ensure(); },
     unlock() { if (on) ensure(); },
-    thud(v = 1) { play((t) => {                                   // golpe del libro contra la mesa: cuerpo grave + toque seco
-      tone(t, 130, 46, 0.7 * v, 0.34); burst(t, { type: 'lowpass', f0: 700, f1: 160, q: 0.5, a: 0.003, peak: 0.45 * v, dec: 0.16 });
-      burst(t, { type: 'bandpass', f0: 1400, f1: 500, q: 1.1, a: 0.002, peak: 0.16 * v, dec: 0.05 }); }); },
-    swish(v = 1) { play((t) => {                                  // hoja que se levanta y cruza: aire filtrado que sube y baja
-      burst(t, { f0: 900, f1: 3400, q: 0.7, a: 0.1, peak: 0.2 * v, dec: 0.26 }); burst(t, { type: 'lowpass', f0: 900, f1: 500, q: 0.4, a: 0.12, peak: 0.07 * v, dec: 0.25 }); }); },
-    flap(v = 1) { play((t) => {                                   // la hoja cae sobre la otra
-      burst(t, { type: 'highpass', f0: 2200, f1: 1500, q: 0.6, a: 0.002, peak: 0.16 * v, dec: 0.07 }); burst(t, { type: 'lowpass', f0: 600, f1: 250, q: 0.5, a: 0.003, peak: 0.12 * v, dec: 0.1 }); }); },
-    cover(v = 1) { play((t) => {                                  // tapa dura al abrirse: roce grave y un crujido breve
-      burst(t, { f0: 380, f1: 900, q: 1.2, a: 0.16, peak: 0.16 * v, dec: 0.3 }); burst(t + 0.18, { type: 'bandpass', f0: 1800, f1: 900, q: 2, a: 0.01, peak: 0.07 * v, dec: 0.12 }); tone(t + 0.3, 90, 55, 0.18 * v, 0.2); }); },
+    thud(v = 1) { play('drop', 0.75 * v, v < 0.5 ? 1.18 : 1); },          // el libro cae: golpe y dos rebotes más suaves y agudos
+    swish(v = 1) { play('turn', 0.5 * v); },                                // hoja que se pasa
+    flap() { /* la grabación de la hoja ya incluye cómo cae */ },
+    cover(v = 1) { play('open', 0.55 * v); },                               // se abre la tapa
+    close(v = 1) { play('close', 0.6 * v); },                               // se cierra la tapa
   };
 })();
 window.addEventListener('pointerdown', () => sfx.unlock(), { once: true, passive: true });
@@ -1034,9 +1047,9 @@ let sndBusy = false, sndIdx = null, sndAt = 0;
 function soundWatch(now) {                                        // oye lo que hace el libro: empezar a pasar una hoja y que caiga
   if (state === 'loading') return;
   const busy = !!(book.isAutoTurning || book.isTurning), idx = Math.round(book.openProgress * PAPERS);
-  if (busy && !sndBusy && now - sndAt > 160) { (state === 'opening' && idx === 0) ? sfx.cover() : sfx.swish(0.9 + Math.random() * 0.2); sndAt = now; }
+  if (busy && !sndBusy && now - sndAt > 160) { buzz(10); (state === 'opening' && idx === 0) ? sfx.cover() : sfx.swish(0.9 + Math.random() * 0.2); sndAt = now; }
   if (sndIdx !== null && idx !== sndIdx && state !== 'loading') {
-    if (idx === 0 || idx === PAPERS) sfx.thud(0.45); else sfx.flap(0.8 + Math.random() * 0.3);
+    if (idx === 0 || idx === PAPERS) sfx.close(); else sfx.flap();
   }
   sndBusy = busy; sndIdx = idx;
 }
@@ -1044,9 +1057,20 @@ function soundWatch(now) {                                        // oye lo que 
 
 const btnSnd = $('btnSnd');
 function paintSnd() { btnSnd.textContent = 'Sonido: ' + (sfx.on ? 'sí' : 'no'); btnSnd.setAttribute('aria-pressed', String(sfx.on)); }
-btnSnd.addEventListener('click', (e) => { e.stopPropagation(); sfx.set(!sfx.on); paintSnd(); if (sfx.on) sfx.flap(); });
+btnSnd.addEventListener('click', (e) => { e.stopPropagation(); sfx.set(!sfx.on); paintSnd(); if (sfx.on) sfx.swish(0.6); });
 btnSnd.addEventListener('pointerdown', (e) => e.stopPropagation());
 paintSnd();
+
+
+/* Pistas breves, una sola vez por dispositivo */
+const hintEl = document.createElement('div'); hintEl.id = 'hint'; hintEl.setAttribute('aria-hidden', 'true'); $('app').appendChild(hintEl);
+let hintTimer = 0;
+function showHint(key, text, ms = 3600) {
+  if (store.get('cb.h.' + key, '') === '1' || state === 'loading') return;
+  store.set('cb.h.' + key, '1'); hintEl.textContent = text; hintEl.classList.add('on');
+  clearTimeout(hintTimer); hintTimer = setTimeout(() => hintEl.classList.remove('on'), ms);
+}
+const hideHint = () => { clearTimeout(hintTimer); hintEl.classList.remove('on'); };
 
 /* ------------------------------------------------------------------ secuencia: caer, abrir, leer, cerrar */
 function fallCurve(t, y0) {
@@ -1057,13 +1081,14 @@ function fallCurve(t, y0) {
 }
 async function dropBook() {
   if (state !== 'intro') return;
+  hideHint();
   setState('falling'); swayAmp = 0; vel.set(0, 0);
   const q0 = holder.quaternion.clone(), y0 = holder.position.y; let hit = false, b1 = false, b2 = false;
   resetView(500);
   await tween(1500, (t) => {
     holder.quaternion.slerpQuaternions(q0, FLAT, easeOut(clamp(t / 0.55, 0, 1)));
     holder.position.y = fallCurve(t, y0);
-    if (!hit && t >= 0.62) { hit = true; shake = REDUCED ? 0 : 0.09; sfx.thud(1); }
+    if (!hit && t >= 0.62) { hit = true; shake = REDUCED ? 0 : 0.09; sfx.thud(1); buzz(24); }
     if (!b1 && t >= 0.82) { b1 = true; sfx.thud(0.32); }
     if (!b2 && t >= 0.93) { b2 = true; sfx.thud(0.14); }
   });
@@ -1079,10 +1104,12 @@ async function openBook() {
   await until(() => !bookBusy());
   await zoom;
   setState('reading'); announce();
+  if (portrait) showHint('edges', 'Toca el borde derecho o izquierdo para pasar de página', 4500);
   if (closeAfterOpen) { closeAfterOpen = false; closeBook(); }
 }
 async function closeBook() {
   if (state !== 'reading') return;
+  focusIdx = null;
   setState('closing');
   if (book.isTurning) book.stopTurning();
   resetView(900);
@@ -1102,6 +1129,36 @@ async function closeBook() {
   });
   baseQ.copy(FRONT); vel.set(0, 0); swayAmp = REDUCED ? 0 : 1; lastAnnounce = '';
   setState('intro'); $('sr').textContent = 'Libro cerrado sobre la mesa';
+}
+
+
+/* Móvil en vertical: la doble página entera sale con letra de ~7 px. Aquí se enfoca UNA página a la vez (ancho completo)
+   y se navega por los bordes: derecha = adelante, izquierda = atrás, como en un lector de libros. */
+const COARSE = matchMedia('(pointer: coarse)').matches;
+const PAGE_W = 2.04;
+let focusIdx = null;
+function pageFocusZoom() {
+  const a = W / H, reqW = 2 * COVER_W * 1.08, reqH = BH * 1.1, visW = Math.max(reqH / (1 - 2 * MARGIN) * a, reqW);   // ancho visible con el encuadre de la doble página
+  return clamp(visW / (PAGE_W * 1.12), 1.3, zoomMax());
+}
+function focusPage(side, ms = 520) {
+  const z0 = userZoom, p0 = pan.clone(), z1 = pageFocusZoom(), p1 = new THREE.Vector3(side === 'R' ? PAGE_W / 2 : -PAGE_W / 2, 0, 0);
+  return tween(ms, (t) => { const e = easeInOut(t); userZoom = z0 + (z1 - z0) * e; pan.lerpVectors(p0, p1, e); zoomGoal = userZoom; clampPan(); });
+}
+const focusSide = () => (pan.x >= 0 ? 'R' : 'L');
+const focusActive = () => portrait && state === 'reading' && userZoom > 1.3;
+function focusWatch() {                                          // al acabar de pasar hoja se enfoca la página por la que se sigue leyendo
+  if (!portrait || state !== 'reading' || bookBusy() || drag || pinch) return;
+  const sp = spreadIndex(); if (focusIdx === sp) return;
+  const fwd = focusIdx === null || sp > focusIdx; focusIdx = sp;
+  if (sp < 0 || sp > LAST_SPREAD) { resetView(500); return; }
+  const [l, r] = pagesOfSpread(sp); focusPage(fwd ? (l ? 'L' : 'R') : (r ? 'R' : 'L'));
+}
+function edgeTap(cx) {                                           // toque en el tercio derecho/izquierdo de la pantalla
+  const rect = canvas.getBoundingClientRect(), f = (cx - rect.left) / rect.width, sp = spreadIndex();
+  if (f > 0.68) { const [, r] = pagesOfSpread(sp); if (focusSide() === 'L' && r) focusPage('R'); else next(); return true; }
+  if (f < 0.32) { const [l] = pagesOfSpread(sp); if (focusSide() === 'R' && l) focusPage('L'); else prev(); return true; }
+  return false;
 }
 
 /* ------------------------------------------------------------------ geometría de toque */
@@ -1137,8 +1194,9 @@ function pageHit(cx, cy) {
   return { pageNo, lx, ly };
 }
 function linkAt(cx, cy) {
+  const padX = COARSE ? 30 : 16, padY = COARSE ? 40 : 20;
   const h = pageHit(cx, cy); if (!h || !LINKS[h.pageNo]) return null;
-  return LINKS[h.pageNo].find((r) => h.lx >= r.x - 16 && h.lx <= r.x + r.w + 16 && h.ly >= r.y - 20 && h.ly <= r.y + r.h + 20) || null;
+  return LINKS[h.pageNo].find((r) => h.lx >= r.x - padX && h.lx <= r.x + r.w + padX && h.ly >= r.y - padY && h.ly <= r.y + r.h + padY) || null;
 }
 function goToPage(n) {                                 // salta a la doble página donde está la página n
   if (state !== 'reading' || bookBusy()) return;
@@ -1170,6 +1228,7 @@ function handleTap(cx, cy) {
   if (bookBusy()) return;
   const lk = linkAt(cx, cy); if (lk) { activateLink(lk.url); return; }       // enlaces: abren la web o saltan a su página
   if (corner === 'next') next(); else if (corner === 'prev') prev();
+  else if (focusActive() && sp >= 0 && sp <= LAST_SPREAD && edgeTap(cx)) { /* pasa de página o de lado */ }
   else if (sp === -1) next(); else if (sp === CLOSED_BACK) prev();   // libro cerrado dentro de la lectura: tocarlo lo abre
 }
 
@@ -1310,7 +1369,7 @@ function frameLoop(now) {
     zoomAround(zoomAnchor.x, zoomAnchor.y, zoomAnchor.x, zoomAnchor.y, f);
   }
 
-  book.update(dt); soundWatch(now);
+  book.update(dt); soundWatch(now); focusWatch();
   holder.updateMatrixWorld(true); BOOK_INV.copy(book.matrixWorld).invert();
   if (frames % 20 === 0) tuneMaterials();
 
@@ -1338,7 +1397,8 @@ function frameLoop(now) {
   if (++frames === 3) $('loading').classList.add('done');
 }
 setState('intro');
-if (location.hash === '#debug') window.__dbg = { book, PAGE_END, LIMIT, THREE };
+setTimeout(() => { if (state === 'intro') showHint('open', COARSE_INPUT ? 'Toca el libro para abrirlo' : 'Haz clic en el libro para abrirlo'); }, 2600);
+if (location.hash === '#debug') window.__dbg = { book, PAGE_END, LIMIT, THREE, spreadIndex, pan, focusSide, bookBusy, get zoom() { return userZoom; }, get portrait() { return portrait; } };
 requestAnimationFrame(frameLoop);
 </script>
 </body>
