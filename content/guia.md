@@ -116,6 +116,7 @@ Así suelo hacer mis prompts para iniciar un nuevo proyecto, sobre todo si es gr
 - **[Claude](https://claude.ai)**: el asistente de IA de Anthropic. Con Claude Code trabajo sobre mi [repositorio](#repositorio); es donde empiezo mi proceso.
 - **[Visual Studio Code](https://code.visualstudio.com)**: el editor de código gratuito de Microsoft. Admite extensiones y asistentes de IA.
 - **[Antigravity](https://antigravity.google)**: el editor con agentes de IA de Google. Puedes abrir en él el mismo repositorio que en otra herramienta.
+- **[Google AI Studio](https://aistudio.google.com)**: el espacio de Google para probar sus modelos Gemini y crear prototipos desde el navegador.
 
 ^ [↑ Índice](#indice)
 
