@@ -16,7 +16,7 @@ En esta guía te comparto mis conocimientos y cómo yo utilizo varias herramient
 
 1. **[Vocabulario](#parte-1)**: [Markdown](#markdown) · [Prompt de sistema](#prompt-de-sistema) · [Skill](#skill) · [MCP](#mcp) · [Ventana de contexto](#ventana-de-contexto) · [Tokens](#tokens) · [API Key](#api-key) · [Repositorio](#repositorio) · [Pull Request](#pull-request) · [Despliegue](#despliegue)
 2. **[Mi estrategia](#parte-2)**: de [brief](#paso-1) a [despliegue](#paso-8), en 8 pasos.
-3. **[Caja de herramientas](#parte-3)**: [inspiración](#inspiracion), [componentes](#componentes), [herramientas de IA](#herramientas-ia) y [skills](#skills-herramientas).
+3. **[Caja de herramientas](#parte-3)**: [inspiración](#inspiracion), [componentes](#componentes), [herramientas de IA](#herramientas-ia), [publicar y conectar](#publicar) y [skills](#skills-herramientas).
 4. **[Creaciones y cierre](#parte-4)**.
 
 >> Versión 1. En tres meses seguramente ya no será igual.
@@ -118,6 +118,18 @@ Así suelo hacer mis prompts para iniciar un nuevo proyecto, sobre todo si es gr
 - **[Antigravity](https://antigravity.google)**: el editor con agentes de IA de Google. Puedes abrir en él el mismo repositorio que en otra herramienta.
 - **[Google AI Studio](https://aistudio.google.com)**: el espacio de Google para probar sus modelos Gemini y crear prototipos desde el navegador.
 - **[Google Flow](https://flow.google)**: el estudio creativo de Google para generar video e imágenes con IA a partir de texto.
+- **[Flora AI](https://www.flora.ai)**: lienzo visual para crear imágenes, video, audio, texto y 3D con IA, todo conectado en un mismo espacio.
+- **[ElevenLabs](https://elevenlabs.io)**: plataforma de voz con IA: genera voces y audio a partir de texto.
+
+^ [↑ Índice](#indice)
+
+---
+
+### Publicar y conectar {#publicar}
+
+- **[Vercel](https://vercel.com)**: publica tu proyecto desde el repositorio y se actualiza con cada cambio que aceptas. Tiene plan gratuito.
+- **[Netlify](https://www.netlify.com)**: alternativa a Vercel para publicar sitios desde el repositorio, también con plan gratuito.
+- **[Supabase](https://supabase.com)**: base de datos (Postgres), usuarios y archivos para tus proyectos, sin montar un servidor.
 
 ^ [↑ Índice](#indice)
 
