@@ -16,7 +16,7 @@ En esta guía te comparto mis conocimientos y cómo yo utilizo varias herramient
 
 1. **[Vocabulario](#parte-1)**: [Markdown](#markdown) · [Prompt de sistema](#prompt-de-sistema) · [Skill](#skill) · [MCP](#mcp) · [Ventana de contexto](#ventana-de-contexto) · [Tokens](#tokens) · [API Key](#api-key) · [Repositorio](#repositorio) · [Pull Request](#pull-request) · [Despliegue](#despliegue)
 2. **[Mi estrategia](#parte-2)**: de [brief](#paso-1) a [despliegue](#paso-8), en 8 pasos.
-3. **[Caja de herramientas](#parte-3)**: [inspiración](#inspiracion), [componentes](#componentes) y [skills](#skills-herramientas).
+3. **[Caja de herramientas](#parte-3)**: [inspiración](#inspiracion), [componentes](#componentes), [herramientas de IA](#herramientas-ia) y [skills](#skills-herramientas).
 4. **[Creaciones y cierre](#parte-4)**.
 
 >> Versión 1. En tres meses seguramente ya no será igual.
@@ -108,6 +108,16 @@ Así suelo hacer mis prompts para iniciar un nuevo proyecto, sobre todo si es gr
 - **[React Bits](https://reactbits.dev)**: más de cien componentes animados en React (texto, fondos, interfaz).
 - **[Originkit](https://originkit.dev)**: componentes animados para Framer, React y para tu IA mediante [MCP](#mcp).
 - **[Design Systems One](https://designsystems.one)**: referencia de design systems, con herramientas gratuitas y recursos para generar un `design.md`.
+
+---
+
+### Herramientas de IA {#herramientas-ia}
+
+- **[Claude](https://claude.ai)**: el asistente de IA de Anthropic. Con Claude Code trabajo sobre mi [repositorio](#repositorio); es donde empiezo mi proceso.
+- **[Visual Studio Code](https://code.visualstudio.com)**: el editor de código gratuito de Microsoft. Admite extensiones y asistentes de IA.
+- **[Antigravity](https://antigravity.google)**: el editor con agentes de IA de Google. Puedes abrir en él el mismo repositorio que en otra herramienta.
+
+^ [↑ Índice](#indice)
 
 ---
 
