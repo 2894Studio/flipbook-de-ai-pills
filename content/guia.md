@@ -127,6 +127,7 @@ Así suelo hacer mis prompts para iniciar un nuevo proyecto, sobre todo si es gr
 
 ### Publicar y conectar {#publicar}
 
+- **[GitHub](https://github.com)**: la nube donde vive tu [repositorio](#repositorio), con el historial de versiones. Vercel y Netlify se conectan a él para publicar.
 - **[Vercel](https://vercel.com)**: publica tu proyecto desde el repositorio y se actualiza con cada cambio que aceptas. Tiene plan gratuito.
 - **[Netlify](https://www.netlify.com)**: alternativa a Vercel para publicar sitios desde el repositorio, también con plan gratuito.
 - **[Supabase](https://supabase.com)**: base de datos (Postgres), usuarios y archivos para tus proyectos, sin montar un servidor.
