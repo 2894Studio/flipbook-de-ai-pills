@@ -79,13 +79,14 @@ python3 -m http.server 8000
 
 Luego entra en http://localhost:8000.
 
-## Publicarlo (Vercel)
+## Publicarlo (Netlify)
 
 1. Sube este repositorio a GitHub.
-2. En vercel.com/new, importa el repositorio. Framework: **Other**. No hay comando de build.
-3. Cada cambio que subas a `main` se publica solo.
+2. En app.netlify.com → **Add new project → Import an existing project**, elige GitHub y este repositorio.
+3. Deja **Build command** vacío y **Publish directory** en `.` (ya viene en `netlify.toml`). Pulsa **Deploy**.
+4. Cada cambio que subas a `main` se publica solo. En **Project configuration → Change project name** eliges la dirección `nombre.netlify.app`.
 
-Sirve igual en GitHub Pages, Netlify o cualquier hosting estático.
+Sirve igual en Vercel, GitHub Pages, Cloudflare Pages o cualquier hosting estático.
 
 ## Crear otro libro con esta base
 

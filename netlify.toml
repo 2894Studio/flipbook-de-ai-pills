@@ -1,0 +1,23 @@
+# Sitio estático: no hay build. Netlify publica la raíz del repositorio tal cual.
+[build]
+  publish = "."
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/content/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/book.config.json"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
