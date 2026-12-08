@@ -393,6 +393,7 @@ function paperEdges(m) {
       {
         vec3 lp = (uBookInv * vec4(vWp, 1.0)).xyz; vec3 ln = normalize(mat3(uBookInv) * normalize(vWn));
         float edge = smoothstep(0.82, 0.97, 1.0 - abs(ln.y));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.965, 0.95, 0.915), edge);   // el canto es papel crema, no el borde de la imagen de la página
         float f = lp.y / 0.024; float fw = fwidth(f);
         float aa = 1.0 - smoothstep(0.35, 0.9, fw);
         float cell = floor(f), h = fract(sin(cell * 12.9898 + 4.1) * 43758.5453);
@@ -411,9 +412,9 @@ function tuneMaterials() {
       if (!m || !m.isMeshStandardMaterial || m.userData.tunedFor === m.map) return;
       m.userData.tunedFor = m.map; m.metalness = 0;
       const cloth = (m.map && (m.map === frontTex || m.map === backTex || m.map === binding.setup.spineTexture)) || (!m.map && m.color.getHex() === 0x050505);
-      m.roughness = cloth ? 0.76 : 1;               // cubierta mate (soft-touch) con un brillo ancho y suave; papel sin brillo
-      m.envMapIntensity = cloth ? 0.35 : 0.12;      // el papel no brilla: sin reflejo de la lámpara ni del entorno
-      if (cloth) { m.color.setScalar(0.6); m.bumpMap = bump; m.bumpScale = 0.45; m.needsUpdate = true; }
+      m.roughness = cloth ? 0.95 : 1;               // cubierta mate (soft-touch) con un brillo ancho y suave; papel sin brillo
+      m.envMapIntensity = cloth ? 0.08 : 0.12;      // el papel no brilla: sin reflejo de la lámpara ni del entorno
+      if (cloth) { if (m.map) m.color.setScalar(0.5); m.bumpMap = bump; m.bumpScale = 0.3; m.needsUpdate = true; }
       else if (o.geometry.groups.length === 3) paperEdges(m);     // hojas sueltas: canto con capas de papel
     });
   });
