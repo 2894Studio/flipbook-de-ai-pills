@@ -258,6 +258,7 @@ const rim = new THREE.DirectionalLight(0xdfe4ee, 0.6); rim.position.set(5, 4, -5
 
 // Mesa: foto cenital. Se gira 90° en vertical para aprovechar la pantalla del teléfono.
 const IMG_W = 10.5; let IMG_H = 9;
+const ZOOM_OUT = 1.15;                          // cuánto se puede alejar más allá de la foto de la mesa (los bordes se funden con el fondo)
 const tableRoot = new THREE.Group(); scene.add(tableRoot);
 const tableMat = new THREE.MeshBasicMaterial({ color: 0x141414, toneMapped: false });   // la foto se muestra tal cual: sin luz ni mapeo de tonos
 const tablePlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), tableMat);
@@ -265,10 +266,11 @@ tablePlane.rotation.x = -Math.PI / 2; tablePlane.scale.set(IMG_W, IMG_H, 1); tab
 
 // Bordes oscuros de la mesa (sobre la mesa y por debajo del libro: las hojas no se oscurecen)
 const vigCanvas = document.createElement('canvas'); vigCanvas.width = vigCanvas.height = 256;
-{ const g = vigCanvas.getContext('2d'); const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  r.addColorStop(0, 'rgba(2,5,9,0)'); r.addColorStop(0.62, 'rgba(2,5,9,0)'); r.addColorStop(1, 'rgba(2,5,9,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); }
+{ const g = vigCanvas.getContext('2d'), F = 22;   // borde de la foto: se funde con el negro del fondo, sin tocar el interior
+  const edge = (x0, y0, x1, y1, rx, ry, rw, rh) => { const r = g.createLinearGradient(x0, y0, x1, y1); r.addColorStop(0, 'rgba(10,10,9,1)'); r.addColorStop(1, 'rgba(10,10,9,0)'); g.fillStyle = r; g.fillRect(rx, ry, rw, rh); };
+  edge(0, 0, F, 0, 0, 0, F, 256); edge(256, 0, 256 - F, 0, 256 - F, 0, F, 256); edge(0, 0, 0, F, 0, 0, 256, F); edge(0, 256, 0, 256 - F, 0, 256 - F, 256, F); }
 const tableVignette = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
-  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(vigCanvas), transparent: true, depthWrite: false, toneMapped: false }));
+  new THREE.MeshBasicMaterial({ map: toTexture(vigCanvas), transparent: true, depthWrite: false, toneMapped: false }));
 tableVignette.rotation.x = -Math.PI / 2; tableVignette.position.y = 0.004; tableVignette.scale.set(IMG_W, IMG_H, 1); tableRoot.add(tableVignette);
 
 // Sombra de contacto suave bajo el libro
@@ -472,11 +474,11 @@ function groundAt(cx, cy, y = 0, out = new THREE.Vector3()) {
 }
 const panAllowed = () => state === 'reading';
 const zoomMax = () => (state === 'reading' ? 3.4 : 2.4);
-// Al alejar, la vista nunca sale de la foto de la mesa
+// Al alejar, la vista nunca sale de la mesa (la foto más un margen que se funde con el fondo)
 function zoomMin() {
   const vis = 2 * TAN * camNow.pos.distanceTo(camNow.target), a = W / H;
   const iw = portrait ? IMG_H : IMG_W, ih = portrait ? IMG_W : IMG_H;
-  return Math.max(0.3, vis / (ih * 0.9), (vis * a) / (iw * 0.9));
+  return Math.max(0.3, vis / (ih * 0.9 * ZOOM_OUT), (vis * a) / (iw * 0.9 * ZOOM_OUT));
 }
 function clampPan() {
   const lim = panAllowed() ? Math.max(0, 1 - 1 / userZoom) * 4.2 : 0;
