@@ -193,9 +193,9 @@ function paperShade(g, w, h, leftSide) {
   dg.addColorStop(0, 'rgba(30,30,35,.10)'); dg.addColorStop(1, 'rgba(30,30,35,0)');
   g.fillStyle = dg; g.fillRect(leftSide ? 0 : w - rr, h - rr, rr, rr);
 }
-function endpaper(w, h, leftSide) {            // hoja o guarda en blanco
+function endpaper(w, h, leftSide, dark = false) {   // hoja o guarda lisa: blanca, o negra (como la tapa)
   const [c, g] = makeCanvas(w, h);
-  g.fillStyle = '#fbfbf9'; g.fillRect(0, 0, w, h); grain(g, w, h, 3500, 0.02); paperShade(g, w, h, leftSide);
+  g.fillStyle = dark ? '#0e0e0d' : '#fbfbf9'; g.fillRect(0, 0, w, h); grain(g, w, h, dark ? 2500 : 3500, dark ? 0.012 : 0.02); paperShade(g, w, h, leftSide);
   return toTexture(c);
 }
 function isBlank(im) {                          // ¿página toda en blanco? (se ahorra una textura grande)
@@ -300,10 +300,10 @@ const backTex = imgBack ? imgTexture(imgBack) : plainTex(40, 61, '#0c0c0c');
 const content = new BookContent();
 content.direction = BookDirection.LeftToRight;
 // Guardas blancas dentro de las tapas. Las páginas ocupan las caras 1..NPAGES; la librería completa hasta un múltiplo de 4 con caras en blanco.
-content.covers = [frontTex, endpaper(LW, CH, true), endpaper(LW, CH, false), backTex];
+content.covers = [frontTex, endpaper(LW, CH, true, true), endpaper(LW, CH, false, true), backTex];   // guardas negras, como la tapa
 content.pages = [];
 for (let n = 1; n <= NPAGES; n++) content.pages.push(pageTexture(n));
-for (let n = NPAGES; n % 4 !== 0; n++) content.pages.push(endpaper(LW, LH, (n + 1) % 2 === 0));
+for (let n = NPAGES; n % 4 !== 0; n++) content.pages.push(endpaper(LW, LH, (n + 1) % 2 === 0, true));   // el libro acaba en negro, como sus últimas páginas
 
 const binding = new GluedBookBinding();
 binding.setup.hingeGap = 0.006; binding.setup.glueFlexWidth = 0.1;
