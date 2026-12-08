@@ -306,7 +306,7 @@ for (let n = NPAGES; n % 4 !== 0; n++) content.pages.push(endpaper(LW, LH, (n + 
 const binding = new GluedBookBinding();
 binding.setup.hingeGap = 0.006; binding.setup.glueFlexWidth = 0.1;
 binding.setup.spineTexture = imgSpine ? spineFromImage(imgSpine, SPINE_RATIO) : plainTex(40, 1000, '#0c0c0c');
-binding.setup.spineColor = new THREE.Color('#050505');
+binding.setup.spineColor = new THREE.Color('#0b0b0a');
 
 // Tapa dura: tablas finas y rígidas, con un saliente pequeño sobre las hojas; hojas blancas
 const book = new Book({
@@ -394,13 +394,6 @@ function paperEdges(m) {
         vec3 lp = (uBookInv * vec4(vWp, 1.0)).xyz; vec3 ln = normalize(mat3(uBookInv) * normalize(vWn));
         float edge = smoothstep(0.82, 0.97, 1.0 - abs(ln.y));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.965, 0.95, 0.915), edge);   // el canto es papel crema, no el borde de la imagen de la página
-        float f = lp.y / 0.024; float fw = fwidth(f);
-        float aa = 1.0 - smoothstep(0.35, 0.9, fw);
-        float cell = floor(f), h = fract(sin(cell * 12.9898 + 4.1) * 43758.5453);
-        float groove = smoothstep(0.15, 1.0, abs(fract(f) - 0.5) * 2.0); groove *= groove;
-        float tone = 0.2 * groove + 0.05 * h;
-        diffuseColor.rgb *= 1.0 - edge * aa * tone;
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.985, 0.965, 0.92), edge * 0.7);
       }`);
   };
   m.needsUpdate = true;
@@ -408,14 +401,18 @@ function paperEdges(m) {
 function tuneMaterials() {
   book.traverse((o) => {
     if (!o.isMesh) return;
+    if (binding.spineMesh && o === binding.spineMesh) {
+      const cm = o.material[o.material.length - 1]; if (cm && !cm.map) cm.color.set('#0b0b0a');   // juntas de la tapa: siempre oscuras
+      o.material.forEach((m) => { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; });   // la tapa gana en profundidad: no asoman las hojas por el lomo
+    }
     (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
       if (!m || !m.isMeshStandardMaterial || m.userData.tunedFor === m.map) return;
       m.userData.tunedFor = m.map; m.metalness = 0;
-      const cloth = (m.map && (m.map === frontTex || m.map === backTex || m.map === binding.setup.spineTexture)) || (!m.map && m.color.getHex() === 0x050505);
+      const cloth = (m.map && (m.map === frontTex || m.map === backTex || m.map === binding.setup.spineTexture)) || (!m.map && o === binding.spineMesh && m === o.material[o.material.length - 1]);
       m.roughness = cloth ? 0.95 : 1;               // cubierta mate (soft-touch) con un brillo ancho y suave; papel sin brillo
       m.envMapIntensity = cloth ? 0.08 : 0.12;      // el papel no brilla: sin reflejo de la lámpara ni del entorno
       if (cloth) { if (m.map) m.color.setScalar(0.5); m.bumpMap = bump; m.bumpScale = 0.3; m.needsUpdate = true; }
-      else if (o.geometry.groups.length === 3) paperEdges(m);     // hojas sueltas: canto con capas de papel
+      else if (o.geometry.groups.length === 3) paperEdges(m);     // hojas sueltas: canto liso de papel crema
     });
   });
 }
