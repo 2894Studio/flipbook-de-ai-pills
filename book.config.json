@@ -1,10 +1,31 @@
 {
-  "title": "Flipbook de AI PILLS",
-  "content": "content/guia.md",
+  "title": "Todo lo que callé",
+  "dims": {
+    "cover": [1721, 2621],
+    "page": [1749, 2481],
+    "spine": 249,
+    "dpi": 300
+  },
+  "paperThickness": 0.0462,
   "assets": {
-    "cover": "assets/cover.webp",
-    "back": "assets/back.webp",
-    "spine": "assets/spine.webp",
+    "cover": "assets/libro/portada.webp",
+    "back": "assets/libro/contraportada.webp",
+    "spine": "assets/libro/lomo.webp",
     "table": "assets/table.jpg"
-  }
+  },
+  "pages": [
+    "assets/libro/paginas/01.png",
+    "assets/libro/paginas/02.png",
+    "assets/libro/paginas/03.png",
+    "assets/libro/paginas/04.png",
+    "assets/libro/paginas/05.png",
+    "assets/libro/paginas/06.png",
+    "assets/libro/paginas/07.png",
+    "assets/libro/paginas/08.png",
+    "assets/libro/paginas/09.png",
+    "assets/libro/paginas/10.png",
+    "assets/libro/paginas/11.png",
+    "assets/libro/paginas/12.png",
+    "assets/libro/paginas/13.png"
+  ]
 }
